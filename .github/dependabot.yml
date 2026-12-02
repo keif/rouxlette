@@ -35,6 +35,15 @@ updates:
       - dependency-name: "react-native-worklets"
       - dependency-name: "react-native-screens"
       - dependency-name: "react-native-safe-area-context"
+      - dependency-name: "react-native-gesture-handler"
+      - dependency-name: "react-native-pager-view"
+      - dependency-name: "react-native-get-random-values"
+      - dependency-name: "react-native-svg"
+      - dependency-name: "@react-native-async-storage/async-storage"
+      - dependency-name: "@react-native-community/slider"
+      # TypeScript — Expo SDK declares the supported range (~5.9 for SDK 54).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions (covers workflows once they're added)
   - package-ecosystem: "github-actions"
