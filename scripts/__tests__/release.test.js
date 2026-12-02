@@ -73,6 +73,6 @@ describe('bumpAppJsonVersion', () => {
   });
 
   it('throws on invalid JSON input', () => {
-    expect(() => bumpAppJsonVersion('', '1.0.1')).toThrow();
+    expect(() => bumpAppJsonVersion('', '1.0.1')).toThrow(SyntaxError);
   });
 });
