@@ -1,4 +1,8 @@
-const { computeNextVersion, bumpAppJsonVersion } = require('../release');
+const {
+  computeNextVersion,
+  bumpAppJsonVersion,
+  filterConventionalCommits,
+} = require('../release');
 
 describe('computeNextVersion', () => {
   it('bumps patch', () => {
@@ -74,5 +78,65 @@ describe('bumpAppJsonVersion', () => {
 
   it('throws on invalid JSON input', () => {
     expect(() => bumpAppJsonVersion('', '1.0.1')).toThrow(SyntaxError);
+  });
+});
+
+describe('filterConventionalCommits', () => {
+  it('keeps each conventional type, with and without scope or !', () => {
+    const log = [
+      'a1 feat: add spin',
+      'a2 fix(storage): flush on unmount',
+      'a3 perf: faster filter',
+      'a4 refactor(ui)!: rework card',
+      'a5 docs: readme',
+      'a6 chore(deps): drop unused dep',
+      'a7 test: cover edge case',
+      'a8 build: tweak babel',
+      'a9 ci: cache yarn',
+    ].join('\n');
+    expect(filterConventionalCommits(log)).toEqual(log.split('\n'));
+  });
+
+  it('drops the chore(release) commit', () => {
+    expect(filterConventionalCommits('b1 chore(release): v1.0.1\nb2 fix: x')).toEqual([
+      'b2 fix: x',
+    ]);
+  });
+
+  it('drops PR merges already covered by GitHub notes', () => {
+    const log = 'c1 chore(deps): bump foo from 1 to 2 (#24)\nc2 feat: direct commit';
+    expect(filterConventionalCommits(log)).toEqual(['c2 feat: direct commit']);
+  });
+
+  it('drops non-conforming lines', () => {
+    const log = [
+      'd1 Merge branch main',
+      'd2 WIP',
+      'd3 feature: not a real type',
+      'd4 Fix: wrong case',
+      'd5 fix:missing space',
+      'd6 fix: ok',
+    ].join('\n');
+    expect(filterConventionalCommits(log)).toEqual(['d6 fix: ok']);
+  });
+
+  it('returns [] for empty, whitespace or nullish input', () => {
+    expect(filterConventionalCommits('')).toEqual([]);
+    expect(filterConventionalCommits('  \n\n')).toEqual([]);
+    expect(filterConventionalCommits(undefined)).toEqual([]);
+    expect(filterConventionalCommits(null)).toEqual([]);
+  });
+
+  it('handles CRLF line endings', () => {
+    expect(filterConventionalCommits('e1 fix: a\r\ne2 feat: b\r\n')).toEqual([
+      'e1 fix: a',
+      'e2 feat: b',
+    ]);
+  });
+
+  it('passes markdown/HTML in subjects through unchanged (GitHub sanitizes release bodies)', () => {
+    expect(filterConventionalCommits('f1 fix: escape <script> in name')).toEqual([
+      'f1 fix: escape <script> in name',
+    ]);
   });
 });

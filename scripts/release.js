@@ -57,4 +57,19 @@ function bumpAppJsonVersion(appJsonText, nextVersion) {
   return out;
 }
 
-module.exports = { computeNextVersion, bumpAppJsonVersion };
+// Direct-to-main commits that GitHub's generated notes will not list. Input is
+// `git log --pretty=format:%h %s`, one `<shortsha> <subject>` per line.
+const CONVENTIONAL = /^\S+ (feat|fix|perf|refactor|docs|chore|test|build|ci)(\([^)]+\))?!?: \S/;
+const RELEASE_COMMIT = /^\S+ chore\(release\):/;
+const PR_MERGE = /\(#\d+\)$/;
+
+function filterConventionalCommits(rawLog) {
+  return String(rawLog ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => CONVENTIONAL.test(line))
+    .filter((line) => !RELEASE_COMMIT.test(line))
+    .filter((line) => !PR_MERGE.test(line));
+}
+
+module.exports = { computeNextVersion, bumpAppJsonVersion, filterConventionalCommits };
