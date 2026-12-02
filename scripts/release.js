@@ -97,7 +97,8 @@ const APP_JSON = path.join(ROOT, 'app.json');
 
 // execFileSync with an argv array: no shell, so nothing is interpolated.
 function run(cmd, args, opts = {}) {
-  return execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', ...opts }).trim();
+  const out = execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', ...opts });
+  return (out ?? '').trim(); // null when stdio is 'inherit'
 }
 
 function fail(message) {
