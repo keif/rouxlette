@@ -2,6 +2,7 @@ const {
   computeNextVersion,
   bumpAppJsonVersion,
   filterConventionalCommits,
+  buildNotesBody,
 } = require('../release');
 
 describe('computeNextVersion', () => {
@@ -138,5 +139,28 @@ describe('filterConventionalCommits', () => {
     expect(filterConventionalCommits('f1 fix: escape <script> in name')).toEqual([
       'f1 fix: escape <script> in name',
     ]);
+  });
+});
+
+describe('buildNotesBody', () => {
+  const gh = "## What's Changed\n* Bump foo by @dependabot in #24\n";
+
+  it('appends a ### Commits section with one bullet per commit', () => {
+    expect(buildNotesBody(gh, ['a1 fix: x', 'a2 feat: y'])).toBe(
+      "## What's Changed\n* Bump foo by @dependabot in #24\n\n### Commits\n- a1 fix: x\n- a2 feat: y\n"
+    );
+  });
+
+  it('returns just the GitHub notes when there are no commits', () => {
+    expect(buildNotesBody(gh, [])).toBe(gh);
+  });
+
+  it('returns just the commits section when GitHub notes are empty', () => {
+    expect(buildNotesBody('', ['a1 fix: x'])).toBe('### Commits\n- a1 fix: x\n');
+  });
+
+  it('treats nullish inputs as empty', () => {
+    expect(buildNotesBody(undefined, undefined)).toBe('');
+    expect(buildNotesBody(null, ['a1 fix: x'])).toBe('### Commits\n- a1 fix: x\n');
   });
 });

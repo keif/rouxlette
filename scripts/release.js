@@ -72,4 +72,21 @@ function filterConventionalCommits(rawLog) {
     .filter((line) => !PR_MERGE.test(line));
 }
 
-module.exports = { computeNextVersion, bumpAppJsonVersion, filterConventionalCommits };
+// Final GitHub Release body: GitHub's generated notes followed by a Commits
+// section for direct-to-main commits they omit. Nullish inputs count as empty.
+function buildNotesBody(githubNotes, commitLines) {
+  const notes = String(githubNotes ?? '').trimEnd();
+  const commits = commitLines ?? [];
+  if (commits.length === 0) {
+    return notes ? `${notes}\n` : '';
+  }
+  const section = `### Commits\n${commits.map((c) => `- ${c}`).join('\n')}\n`;
+  return notes ? `${notes}\n\n${section}` : section;
+}
+
+module.exports = {
+  computeNextVersion,
+  bumpAppJsonVersion,
+  filterConventionalCommits,
+  buildNotesBody,
+};
