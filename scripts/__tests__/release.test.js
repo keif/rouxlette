@@ -1,4 +1,4 @@
-const { computeNextVersion } = require('../release');
+const { computeNextVersion, bumpAppJsonVersion } = require('../release');
 
 describe('computeNextVersion', () => {
   it('bumps patch', () => {
@@ -30,4 +30,49 @@ describe('computeNextVersion', () => {
       expect(() => computeNextVersion(version, 'patch')).toThrow(/Malformed version/);
     }
   );
+});
+
+describe('bumpAppJsonVersion', () => {
+  const appJson =
+    '{\n' +
+    '  "expo": {\n' +
+    '    "name": "rouxlette",\n' +
+    '    "version": "1.0.0",\n' +
+    '    "runtimeVersion": {\n' +
+    '      "policy": "appVersion"\n' +
+    '    },\n' +
+    '    "extra": {\n' +
+    '      "plugin": { "version": "9.9.9" }\n' +
+    '    }\n' +
+    '  }\n' +
+    '}\n';
+
+  it('replaces expo.version', () => {
+    const out = bumpAppJsonVersion(appJson, '1.0.1');
+    expect(JSON.parse(out).expo.version).toBe('1.0.1');
+  });
+
+  it('changes nothing except the expo.version line', () => {
+    const out = bumpAppJsonVersion(appJson, '1.0.1');
+    expect(out).toBe(appJson.replace('"version": "1.0.0"', '"version": "1.0.1"'));
+  });
+
+  it('preserves the trailing newline', () => {
+    expect(bumpAppJsonVersion(appJson, '1.0.1').endsWith('}\n')).toBe(true);
+  });
+
+  it('does not touch nested "version" keys', () => {
+    const out = bumpAppJsonVersion(appJson, '1.0.1');
+    expect(JSON.parse(out).expo.extra.plugin.version).toBe('9.9.9');
+  });
+
+  it('throws when expo.version is missing', () => {
+    expect(() => bumpAppJsonVersion('{\n  "expo": {}\n}\n', '1.0.1')).toThrow(
+      /expo\.version/
+    );
+  });
+
+  it('throws on invalid JSON input', () => {
+    expect(() => bumpAppJsonVersion('', '1.0.1')).toThrow();
+  });
 });

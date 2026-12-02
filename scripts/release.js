@@ -40,4 +40,21 @@ function computeNextVersion(current, bump) {
   return `${major}.${minor}.${patch}`;
 }
 
-module.exports = { computeNextVersion };
+// String-level edit so the rest of app.json keeps its exact formatting.
+// Matches only the 4-space-indented "version" directly under "expo"; nested
+// "version" keys sit deeper and are left alone.
+const EXPO_VERSION_LINE = /^( {4}"version": )"[^"]*"/m;
+
+function bumpAppJsonVersion(appJsonText, nextVersion) {
+  const parsed = JSON.parse(appJsonText); // throws on invalid JSON
+  if (!parsed.expo || typeof parsed.expo.version !== 'string' || !EXPO_VERSION_LINE.test(appJsonText)) {
+    throw new Error('app.json has no expo.version to bump');
+  }
+  const out = appJsonText.replace(EXPO_VERSION_LINE, `$1"${nextVersion}"`);
+  if (JSON.parse(out).expo.version !== nextVersion) {
+    throw new Error('Failed to rewrite expo.version in app.json');
+  }
+  return out;
+}
+
+module.exports = { computeNextVersion, bumpAppJsonVersion };
