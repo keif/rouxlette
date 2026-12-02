@@ -12,8 +12,16 @@
  *
  * This does not run `eas build` / `eas submit`; trigger those separately.
  *
+ * Recovery: there is no automatic rollback. If `gh release create` fails after
+ * the push, finish by hand with `gh release create vX.Y.Z --generate-notes`.
+ *
  * Spec: docs/superpowers/specs/2026-08-01-yarn-release-notes-design.md
  */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
 
 const BUMPS = ['patch', 'minor', 'major'];
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -84,9 +92,111 @@ function buildNotesBody(githubNotes, commitLines) {
   return notes ? `${notes}\n\n${section}` : section;
 }
 
+const ROOT = path.resolve(__dirname, '..');
+const APP_JSON = path.join(ROOT, 'app.json');
+
+// execFileSync with an argv array: no shell, so nothing is interpolated.
+function run(cmd, args, opts = {}) {
+  return execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', ...opts }).trim();
+}
+
+function fail(message) {
+  console.error(`release: ${message}`);
+  process.exit(1);
+}
+
+function preflight() {
+  const branch = run('git', ['branch', '--show-current']);
+  if (branch !== 'main') fail(`must be on main (currently on "${branch}")`);
+
+  if (run('git', ['status', '--porcelain'])) fail('working tree is not clean');
+
+  try {
+    run('gh', ['auth', 'status'], { stdio: 'pipe' });
+  } catch {
+    fail('gh is not authenticated — run `gh auth login`');
+  }
+
+  run('git', ['fetch', 'origin', 'main'], { stdio: 'pipe' });
+  const behind = Number(run('git', ['rev-list', '--count', 'HEAD..origin/main']));
+  if (behind > 0) fail(`main is ${behind} commit(s) behind origin/main — pull first`);
+
+  console.log('release: running tests…');
+  try {
+    execFileSync('yarn', ['jest', '--watchAll=false', '--ci'], { cwd: ROOT, stdio: 'inherit' });
+  } catch {
+    fail('tests failed');
+  }
+}
+
+function previousTag() {
+  try {
+    return run('git', ['describe', '--tags', '--abbrev=0'], { stdio: 'pipe' });
+  } catch {
+    return ''; // first release: no tags yet
+  }
+}
+
+function generateNotes(tag, prevTag) {
+  const args = ['api', 'repos/{owner}/{repo}/releases/generate-notes', '-f', `tag_name=${tag}`];
+  if (prevTag) args.push('-f', `previous_tag_name=${prevTag}`);
+  args.push('--jq', '.body');
+  const githubNotes = run('gh', args);
+  const range = prevTag ? [`${prevTag}..HEAD`] : ['HEAD'];
+  const log = run('git', ['log', ...range, '--pretty=format:%h %s']);
+  return buildNotesBody(githubNotes, filterConventionalCommits(log));
+}
+
+function main(argv) {
+  const dryRun = argv.includes('--dry-run');
+  const positional = argv.filter((a) => !a.startsWith('--'));
+  const bump = positional[0] ?? 'patch';
+
+  // Validate the bump before anything slow or side-effecting.
+  const appJsonText = fs.readFileSync(APP_JSON, 'utf8');
+  const current = JSON.parse(appJsonText).expo.version;
+  const next = computeNextVersion(current, bump);
+  const tag = `v${next}`;
+
+  preflight();
+
+  const prevTag = previousTag();
+
+  if (dryRun) {
+    const notes = generateNotes(tag, prevTag);
+    console.log(`\nrelease (dry run): ${current} -> ${next}`);
+    console.log(`tag: ${tag}   previous tag: ${prevTag || '(none — first release)'}\n`);
+    console.log('----- notes -----');
+    console.log(notes || '(empty)');
+    console.log('-----------------\nNothing was committed, tagged, pushed or published.');
+    return;
+  }
+
+  fs.writeFileSync(APP_JSON, bumpAppJsonVersion(appJsonText, next));
+  run('git', ['add', 'app.json']);
+  run('git', ['commit', '-m', `chore(release): ${tag}`]);
+  run('git', ['tag', tag]);
+  run('git', ['push', '--follow-tags', 'origin', 'main'], { stdio: 'inherit' });
+
+  const notesFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'release-')), 'notes.md');
+  fs.writeFileSync(notesFile, generateNotes(tag, prevTag));
+  run('gh', ['release', 'create', tag, '--title', tag, '--notes-file', notesFile], {
+    stdio: 'inherit',
+  });
+  console.log(`release: published ${tag}`);
+}
+
 module.exports = {
   computeNextVersion,
   bumpAppJsonVersion,
   filterConventionalCommits,
   buildNotesBody,
 };
+
+if (require.main === module) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    fail(err.stderr ? String(err.stderr).trim() : err.message);
+  }
+}

@@ -1,0 +1,11 @@
+# Categories for GitHub's generated release notes (used by `yarn release`).
+changelog:
+  categories:
+    - title: Features
+      labels: [enhancement, feature]
+    - title: Fixes
+      labels: [bug, fix]
+    - title: Dependencies
+      labels: [dependencies]
+    - title: Other
+      labels: ["*"]

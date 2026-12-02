@@ -8,6 +8,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "jest --watchAll",
+    "release": "node scripts/release.js",
     "lint:unsafe-logging": "node scripts/checkUnsafeLogging.js",
     "precommit": "npm run lint:unsafe-logging",
     "clean": "watchman watch-del-all && rm -rf /tmp/metro-* && rm -rf node_modules/.cache",
