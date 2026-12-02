@@ -105,7 +105,7 @@ function fail(message) {
   process.exit(1);
 }
 
-function preflight() {
+function preflight(tag) {
   const branch = run('git', ['branch', '--show-current']);
   if (branch !== 'main') fail(`must be on main (currently on "${branch}")`);
 
@@ -120,6 +120,11 @@ function preflight() {
   run('git', ['fetch', 'origin', 'main'], { stdio: 'pipe' });
   const behind = Number(run('git', ['rev-list', '--count', 'HEAD..origin/main']));
   if (behind > 0) fail(`main is ${behind} commit(s) behind origin/main — pull first`);
+
+  if (run('git', ['tag', '--list', tag])) fail(`tag ${tag} already exists locally`);
+  if (run('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`])) {
+    fail(`tag ${tag} already exists on origin`);
+  }
 
   console.log('release: running tests…');
   try {
@@ -138,7 +143,7 @@ function previousTag() {
 }
 
 function generateNotes(tag, prevTag) {
-  const args = ['api', 'repos/{owner}/{repo}/releases/generate-notes', '-f', `tag_name=${tag}`];
+  const args = ['api', 'repos/{owner}/{repo}/releases/generate-notes', '-f', `tag_name=${tag}`, '-f', 'target_commitish=main'];
   if (prevTag) args.push('-f', `previous_tag_name=${prevTag}`);
   args.push('--jq', '.body');
   const githubNotes = run('gh', args);
@@ -151,6 +156,8 @@ function main(argv) {
   const dryRun = argv.includes('--dry-run');
   const positional = argv.filter((a) => !a.startsWith('--'));
   const bump = positional[0] ?? 'patch';
+  const unknown = argv.filter((a) => a.startsWith('-') && a !== '--dry-run');
+  if (unknown.length) throw new Error(`Unknown option(s): ${unknown.join(' ')}`);
 
   // Validate the bump before anything slow or side-effecting.
   const appJsonText = fs.readFileSync(APP_JSON, 'utf8');
@@ -158,7 +165,7 @@ function main(argv) {
   const next = computeNextVersion(current, bump);
   const tag = `v${next}`;
 
-  preflight();
+  preflight(tag);
 
   const prevTag = previousTag();
 
@@ -176,13 +183,23 @@ function main(argv) {
   run('git', ['add', 'app.json']);
   run('git', ['commit', '-m', `chore(release): ${tag}`]);
   run('git', ['tag', tag]);
-  run('git', ['push', '--follow-tags', 'origin', 'main'], { stdio: 'inherit' });
+  // Explicit refspec: --follow-tags skips lightweight tags.
+  run('git', ['push', '--atomic', 'origin', 'main', `refs/tags/${tag}`], { stdio: 'inherit' });
 
-  const notesFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'release-')), 'notes.md');
-  fs.writeFileSync(notesFile, generateNotes(tag, prevTag));
-  run('gh', ['release', 'create', tag, '--title', tag, '--notes-file', notesFile], {
-    stdio: 'inherit',
-  });
+  try {
+    const notesFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'release-')), 'notes.md');
+    fs.writeFileSync(notesFile, generateNotes(tag, prevTag));
+    run(
+      'gh',
+      ['release', 'create', tag, '--verify-tag', '--title', tag, '--notes-file', notesFile],
+      { stdio: 'inherit' },
+    );
+  } catch (err) {
+    const detail = err.stderr ? String(err.stderr).trim() : err.message;
+    fail(
+      `${tag} was pushed but not published (${detail})\nfinish with: gh release create ${tag} --generate-notes`,
+    );
+  }
   console.log(`release: published ${tag}`);
 }
 

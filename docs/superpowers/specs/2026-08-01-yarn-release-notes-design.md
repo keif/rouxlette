@@ -77,7 +77,7 @@ Thin `main()` orchestrator (side effects; exercised via `--dry-run`, not mocked)
 2. Read `app.json`, compute next version, rewrite `expo.version`.
 3. `git add app.json && git commit -m "chore(release): vX.Y.Z"`.
 4. `git tag vX.Y.Z`.
-5. `git push --follow-tags origin main`.
+5. `git push --atomic origin main refs/tags/vX.Y.Z` (explicit refspec: --follow-tags skips lightweight tags).
 6. Build notes body:
    - `previousTag` = most recent tag before the new one (`git describe --tags
      --abbrev=0 vX.Y.Z^`, empty if none).

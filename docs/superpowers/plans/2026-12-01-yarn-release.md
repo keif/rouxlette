@@ -590,11 +590,11 @@ function main(argv) {
   run('git', ['add', 'app.json']);
   run('git', ['commit', '-m', `chore(release): ${tag}`]);
   run('git', ['tag', tag]);
-  run('git', ['push', '--follow-tags', 'origin', 'main'], { stdio: 'inherit' });
+  run('git', ['push', '--atomic', 'origin', 'main', `refs/tags/${tag}`], { stdio: 'inherit' });
 
   const notesFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'release-')), 'notes.md');
   fs.writeFileSync(notesFile, generateNotes(tag, prevTag));
-  run('gh', ['release', 'create', tag, '--title', tag, '--notes-file', notesFile], {
+  run('gh', ['release', 'create', tag, '--verify-tag', '--title', tag, '--notes-file', notesFile], {
     stdio: 'inherit',
   });
   console.log(`release: published ${tag}`);
