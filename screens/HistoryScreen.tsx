@@ -1,4 +1,4 @@
-import React, { useContext } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { StyleSheet, FlatList, Text, View, Pressable, Alert } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -11,10 +11,29 @@ import { RootContext } from '../context/RootContext';
 import { setSelectedBusiness, showBusinessModal } from '../context/reducer';
 import Config from '../Config';
 import { logSafe } from '../utils/log';
+import { useSavedPlaceDetails } from '../hooks/useSavedPlaceDetails';
+import { needsDetails } from '../utils/savedPlaces';
+
+// History can hold up to HISTORY_MAX_ITEMS rows, and each reload is a billed
+// provider request, so only the most recent places reload automatically; older
+// rows load on tap.
+const AUTO_LOAD_LIMIT = 25;
 
 const HistoryScreen: React.FC = () => {
   const { sortedHistory, clearHistory } = useHistory();
   const { dispatch } = useContext(RootContext);
+  const autoLoadIds = useMemo(() => {
+    const ids = sortedHistory
+      .filter(item => needsDetails(item, item.businessId))
+      .map(item => item.businessId);
+    return [...new Set(ids)].slice(0, AUTO_LOAD_LIMIT);
+  }, [sortedHistory]);
+  const { failedIds, retry } = useSavedPlaceDetails(autoLoadIds);
+  const isPending = (item: HistoryItem) => needsDetails(item, item.businessId);
+  const loadStateLabel = (item: HistoryItem) =>
+    failedIds.has(item.businessId)
+      ? "Couldn't load details. Tap to retry"
+      : autoLoadIds.includes(item.businessId) ? 'Loading details…' : 'Tap to load details';
 
   const formatTimestamp = (timestamp: number): string => {
     const date = new Date(timestamp);
@@ -38,6 +57,11 @@ const HistoryScreen: React.FC = () => {
   };
 
   const handleHistoryItemPress = (item: HistoryItem) => {
+    if (isPending(item)) {
+      // Nothing to open yet; tapping (re)loads unless an auto-load is in flight.
+      if (failedIds.has(item.businessId) || !autoLoadIds.includes(item.businessId)) retry(item.businessId);
+      return;
+    }
     // Persisted history is untrusted — older/corrupt entries may store
     // filters.categories as a non-array, which crashed .map() on tap.
     const rawCategories = item.context?.filters?.categories;
@@ -55,7 +79,7 @@ const HistoryScreen: React.FC = () => {
       },
       categories: categoryList.map(cat => ({ title: cat, alias: cat })),
       is_closed: false,
-      url: `https://www.yelp.com/biz/${item.businessId}`,
+      url: item.businessId.includes(':') ? '' : `https://www.yelp.com/biz/${item.businessId}`,
       phone: '',
       display_phone: '',
       coordinates: item.context?.coords || { latitude: undefined, longitude: undefined },
@@ -76,7 +100,9 @@ const HistoryScreen: React.FC = () => {
     
     Alert.alert(
       'Spin Again',
-      `Search for restaurants again with the same criteria as when you found "${item.name}"?`,
+      item.name
+        ? `Search for restaurants again with the same criteria as when you found "${item.name}"?`
+        : 'Search for restaurants again with the same criteria?',
       [
         { text: 'Cancel', style: 'cancel' },
         { 
@@ -122,7 +148,7 @@ const HistoryScreen: React.FC = () => {
         <View style={styles.itemHeader}>
           <View style={styles.itemTitleContainer}>
             <Text style={styles.itemName} numberOfLines={2}>
-              {item.name}
+              {isPending(item) ? 'Saved place' : item.name}
             </Text>
             <View style={styles.sourceBadge}>
               <MaterialIcons
@@ -139,6 +165,10 @@ const HistoryScreen: React.FC = () => {
             {formatTimestamp(item.selectedAt)}
           </Text>
         </View>
+
+        {isPending(item) && (
+          <Text style={styles.contextText} testID="history-load-state">{loadStateLabel(item)}</Text>
+        )}
 
         {item.context && (
           <View style={styles.contextContainer}>

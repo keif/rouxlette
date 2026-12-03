@@ -12,14 +12,22 @@ import { useBlocked } from '../../hooks/useBlocked';
 import { setSelectedBusiness, showBusinessModal } from '../../context/reducer';
 import { useContext } from 'react';
 import { RootContext } from '../../context/RootContext';
+import { needsDetails } from '../../utils/savedPlaces';
 
 interface FavoriteCardProps {
   favorite: FavoriteItem;
   onPress?: (favorite: FavoriteItem) => void;
   isBlocked?: boolean;
+  /** Details for this ID-only entry failed to reload (see useSavedPlaceDetails). */
+  loadFailed?: boolean;
+  onRetry?: (id: string) => void;
 }
 
-export const FavoriteCard: React.FC<FavoriteCardProps> = ({ favorite, onPress, isBlocked = false }) => {
+export const FavoriteCard: React.FC<FavoriteCardProps> = ({ favorite, onPress, isBlocked = false, loadFailed = false, onRetry }) => {
+  // Google/Yelp entries are stored ID-only; until details reload there is no
+  // name or address to show.
+  const pending = needsDetails(favorite);
+  const isYelp = !favorite.id.includes(':');
   const { removeFavorite } = useFavorites();
   const { removeBlocked } = useBlocked();
   const { dispatch } = useContext(RootContext);
@@ -30,7 +38,7 @@ export const FavoriteCard: React.FC<FavoriteCardProps> = ({ favorite, onPress, i
 
     Alert.alert(
       `${actionText} ${itemType}`,
-      `${actionText} "${favorite.name}"?`,
+      favorite.name ? `${actionText} "${favorite.name}"?` : `${actionText} this saved place?`,
       [
         {
           text: 'Cancel',
@@ -46,6 +54,10 @@ export const FavoriteCard: React.FC<FavoriteCardProps> = ({ favorite, onPress, i
   };
 
   const handleCardPress = () => {
+    if (pending) {
+      if (loadFailed) onRetry?.(favorite.id);
+      return;
+    }
     if (onPress) {
       onPress(favorite);
     } else {
@@ -62,7 +74,7 @@ export const FavoriteCard: React.FC<FavoriteCardProps> = ({ favorite, onPress, i
         },
         categories: favorite.categories.map(cat => ({ title: cat, alias: cat })),
         is_closed: favorite.isClosed || false,
-        url: `https://www.yelp.com/biz/${favorite.id}`,
+        url: isYelp ? `https://www.yelp.com/biz/${favorite.id}` : '',
         phone: '',
         display_phone: '',
         coordinates: {
@@ -179,15 +191,17 @@ export const FavoriteCard: React.FC<FavoriteCardProps> = ({ favorite, onPress, i
         {/* Content */}
         <View style={styles.details}>
           <View style={styles.header}>
-            <Text style={styles.name} numberOfLines={2}>{favorite.name}</Text>
+            <Text style={styles.name} numberOfLines={2}>{pending ? 'Saved place' : favorite.name}</Text>
             {favorite.price && (
               <Text style={styles.price}>{favorite.price}</Text>
             )}
           </View>
 
           <View style={styles.meta}>
-            <Text style={styles.categories} numberOfLines={1}>
-              {favorite.categories.join(', ') || 'Restaurant'}
+            <Text style={styles.categories} numberOfLines={1} testID={pending ? 'favorite-load-state' : undefined}>
+              {pending
+                ? (loadFailed ? "Couldn't load details. Tap to retry" : 'Loading details…')
+                : (favorite.categories.join(', ') || 'Restaurant')}
             </Text>
             {favorite.location?.city && (
               <Text style={styles.location}>• {favorite.location.city}</Text>
@@ -220,6 +234,7 @@ export const FavoriteCard: React.FC<FavoriteCardProps> = ({ favorite, onPress, i
               <MaterialIcons name="map" size={16} color={supperClub.gold} />
             </Pressable>
 
+            {isYelp && (
             <Pressable
               style={({ pressed }) => [
                 styles.actionButton,
@@ -235,6 +250,7 @@ export const FavoriteCard: React.FC<FavoriteCardProps> = ({ favorite, onPress, i
             >
               <FontAwesome name="yelp" size={16} color={AppStyles.color.yelp} />
             </Pressable>
+            )}
           </View>
         </View>
       </View>

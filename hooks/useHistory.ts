@@ -5,6 +5,7 @@ import { HistoryItem, STORAGE_KEYS, DEBOUNCE_PERSISTENCE_MS } from '../types/fav
 import { BusinessProps } from './useResults';
 import usePersistentStorage from './usePersistentStorage';
 import { logSafe, safeStringify } from '../utils/log';
+import { toStorableHistory } from '../utils/savedPlaces';
 
 // Utility to generate UUID for history items
 const generateId = (): string => {
@@ -64,7 +65,8 @@ export function useHistory() {
           return;
         }
 
-        dispatch(hydrateHistory(storedHistory ?? []));
+        // Strip on load so pre-existing entries drop stored provider names.
+        dispatch(hydrateHistory(toStorableHistory(storedHistory ?? [])));
         hasHydratedRef.current = true;
         logSafe(`[useHistory] Hydrated #${runId}`, { count: (storedHistory?.length ?? 0) });
       } catch (error) {
@@ -93,7 +95,9 @@ export function useHistory() {
     }
 
     // Serialize deterministically to compare
-    const snapshot = safeStringify(state.history);
+    // Compare/persist the stripped form so reloaded names never trigger a write.
+    const storable = toStorableHistory(state.history);
+    const snapshot = safeStringify(storable);
     if (snapshot === prevSerializedRef.current) {
       // No change; skip
       return;
@@ -101,7 +105,6 @@ export function useHistory() {
 
     logSafe('[useHistory] History changed, scheduling persist', { 
       count: state.history.length,
-      prevLength: prevSerializedRef.current ? JSON.parse(prevSerializedRef.current).length : 0
     });
 
     prevSerializedRef.current = snapshot;
@@ -109,7 +112,7 @@ export function useHistory() {
     // Debounce to avoid rapid loops
     const timeoutId = setTimeout(async () => {
       try {
-        await storage.setItem(STORAGE_KEYS.HISTORY, state.history);
+        await storage.setItem(STORAGE_KEYS.HISTORY, storable);
         logSafe('[useHistory] Persisted history', { count: state.history.length });
       } catch (error) {
         logSafe('[useHistory] Persist error', { message: error?.message });

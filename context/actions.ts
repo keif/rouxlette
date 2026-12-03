@@ -33,6 +33,7 @@ export enum ActionType {
 	HydrateDealbreakers,
 	SetLastSearch,
 	RequestSpin,
+	FillSavedPlaces,
 }
 
 // String constants as requested
@@ -124,6 +125,13 @@ export interface HydrateHistory {
 	payload: { history: HistoryItem[] };
 }
 
+// Reloaded details for ID-only saved entries (favorites, blocked, history).
+// In-memory only: persistence strips them again (utils/savedPlaces).
+export interface FillSavedPlaces {
+	type: ActionType.FillSavedPlaces;
+	payload: { businesses: BusinessProps[] };
+}
+
 export interface AddSpinHistory {
 	type: ActionType.AddSpinHistory;
 	payload: { spin: SpinHistory };
@@ -176,4 +184,4 @@ export interface HydrateDealbreakers {
 	payload: { aliases: string[] };
 }
 
-export type AppActions = SetCategories | SetDetail | SetFilter | SetFilters | ResetFilters | HydrateFilters | SetLocation | SetCoords | SetResults | SetShowFilter | AddFavorite | RemoveFavorite | HydrateFavorites | AddBlocked | RemoveBlocked | HydrateBlocked | AddHistory | ClearHistory | HydrateHistory | AddSpinHistory | SetSelectedBusiness | ShowBusinessModal | HideBusinessModal | ToggleCategoryFilter | ToggleDealbreaker | HydrateDealbreakers | SetLastSearch | RequestSpin;
+export type AppActions = SetCategories | SetDetail | SetFilter | SetFilters | ResetFilters | HydrateFilters | SetLocation | SetCoords | SetResults | SetShowFilter | AddFavorite | RemoveFavorite | HydrateFavorites | AddBlocked | RemoveBlocked | HydrateBlocked | AddHistory | ClearHistory | HydrateHistory | AddSpinHistory | SetSelectedBusiness | ShowBusinessModal | HideBusinessModal | ToggleCategoryFilter | ToggleDealbreaker | HydrateDealbreakers | SetLastSearch | RequestSpin | FillSavedPlaces;

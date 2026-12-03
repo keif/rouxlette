@@ -3,7 +3,7 @@ import { RootContext } from '../context/RootContext';
 import { addFavorite, removeFavorite, addBlocked, removeBlocked } from '../context/reducer';
 import { useToast } from '../context/ToastContext';
 import { BusinessProps } from './useResults';
-import { FavoriteItem } from '../types/favorites';
+import { businessToSavedItem } from '../utils/savedPlaces';
 import { logSafe } from '../utils/log';
 
 /**
@@ -21,26 +21,6 @@ import { logSafe } from '../utils/log';
 export function useBlockFavorite() {
   const { state, dispatch } = useContext(RootContext);
   const { showToast } = useToast();
-
-  // Convert BusinessProps to FavoriteItem for storage
-  const businessToItem = useCallback((business: BusinessProps): FavoriteItem => {
-    return {
-      id: business.id,
-      name: business.name,
-      categories: business.categories?.map(c => c.title?.toLowerCase() || c.alias?.toLowerCase()).filter(Boolean) || [],
-      imageUrl: business.image_url,
-      rating: business.rating,
-      price: business.price,
-      isClosed: business.is_closed,
-      location: {
-        city: business.location?.city,
-        address1: business.location?.address1,
-        latitude: business.coordinates?.latitude,
-        longitude: business.coordinates?.longitude,
-      },
-      addedAt: Date.now(),
-    };
-  }, []);
 
   // Check functions that read directly from current state
   const isFavorite = useCallback((businessId: string): boolean => {
@@ -78,10 +58,10 @@ export function useBlockFavorite() {
       if (currentlyFavorite) {
         dispatch(removeFavorite(businessId));
       }
-      dispatch(addBlocked(businessToItem(business)));
+      dispatch(addBlocked(businessToSavedItem(business)));
       showToast(`Blocked ${business.name}`);
     }
-  }, [state.blocked, state.favorites, dispatch, businessToItem, showToast]);
+  }, [state.blocked, state.favorites, dispatch, showToast]);
 
   /**
    * Handle favorite button press.
@@ -110,10 +90,10 @@ export function useBlockFavorite() {
       if (currentlyBlocked) {
         dispatch(removeBlocked(businessId));
       }
-      dispatch(addFavorite(businessToItem(business)));
+      dispatch(addFavorite(businessToSavedItem(business)));
       showToast(`Added ${business.name} to favorites`);
     }
-  }, [state.blocked, state.favorites, dispatch, businessToItem, showToast]);
+  }, [state.blocked, state.favorites, dispatch, showToast]);
 
   return {
     isBlocked,

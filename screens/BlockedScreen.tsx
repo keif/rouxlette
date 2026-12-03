@@ -6,12 +6,15 @@ import FavoriteCard from '../components/shared/FavoriteCard';
 import AppStyles from '../AppStyles';
 import { supperClub } from '../theme/supperClub';
 import { useBlocked } from '../hooks/useBlocked';
+import { useSavedPlaceDetails } from '../hooks/useSavedPlaceDetails';
+import { needsDetails } from '../utils/savedPlaces';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { FavoriteItem } from '../types/favorites';
 import Config from '../Config';
 
 const BlockedScreen: React.FC = () => {
   const { blocked } = useBlocked();
+  const { failedIds, retry } = useSavedPlaceDetails(blocked.filter(f => needsDetails(f)).map(f => f.id));
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
 
@@ -30,7 +33,7 @@ const BlockedScreen: React.FC = () => {
   }, [blocked, searchQuery]);
 
   const renderBlockedItem = ({ item }: { item: FavoriteItem }) => (
-    <FavoriteCard favorite={item} isBlocked={true} />
+    <FavoriteCard favorite={item} isBlocked={true} loadFailed={failedIds.has(item.id)} onRetry={retry} />
   );
 
   const toggleSearch = () => {

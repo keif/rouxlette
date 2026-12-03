@@ -1,13 +1,17 @@
-import { googleProvider, mapGoogleHours, mapGoogleTypesToAliases } from '../googleProvider';
+import { googleProvider, mapGoogleHours, mapGoogleTypesToAliases, isFoodPlace, getGooglePlaceDetails } from '../googleProvider';
+import { computeVisibleResults } from '../../context/reducer';
+import { initialFilters } from '../../context/state';
+import { COMMON_CUISINES } from '../../constants/foodCategories';
 
 const mockHasKey = jest.fn(() => true);
 jest.mock('../../api/googlePlaces', () => ({
   __esModule: true,
-  default: { post: jest.fn() },
+  default: { post: jest.fn(), get: jest.fn() },
   hasGooglePlacesKey: () => mockHasKey(),
 }));
 import googlePlaces from '../../api/googlePlaces';
 const mockPost = (googlePlaces as any).post as jest.Mock;
+const mockGet = (googlePlaces as any).get as jest.Mock;
 
 const origin = { latitude: 40, longitude: -83 };
 
@@ -152,6 +156,8 @@ describe('googleProvider', () => {
             id: 'bare',
             displayName: { text: 'Bare' },
             location: { latitude: 40, longitude: -83 },
+            // Only a type is required, since non-food places are filtered out.
+            types: ['restaurant'],
           },
         ],
       },
@@ -213,7 +219,7 @@ describe('mapGoogleTypesToAliases', () => {
         'thai_restaurant',
         'bar',
       ]),
-    ).toEqual(['burgers', 'indpak', 'tradamerican', 'coffee', 'cafes', 'thai', 'bars']);
+    ).toEqual(['burgers', 'indpak', 'indian', 'tradamerican', 'coffee', 'cafes', 'thai', 'bars']);
   });
 
   it('drops service/fulfilment tags seen in live responses', () => {
@@ -321,5 +327,117 @@ describe('mapGoogleHours', () => {
       ],
     })!;
     expect(h.open).toEqual([{ day: 1, start: '0000', end: '1200', is_overnight: false }]);
+  });
+});
+
+describe('food-type filtering (includedType is only a bias)', () => {
+  beforeEach(() => {
+    mockPost.mockReset();
+    mockHasKey.mockReturnValue(true);
+  });
+
+  it('drops non-food places Text Search returns alongside restaurants', async () => {
+    mockPost.mockResolvedValue({
+      data: {
+        places: [
+          place({ id: 'pizza' }),
+          place({ id: 'hardware', types: ['hardware_store', 'store', 'point_of_interest', 'establishment'] }),
+          place({ id: 'notypes', types: undefined }),
+          place({ id: 'coffee', types: ['coffee_shop', 'cafe', 'store'] }),
+          place({ id: 'bagels', types: ['bagel_shop', 'point_of_interest'] }),
+        ],
+      },
+    });
+    const out = await search();
+    expect(out.map(b => b.id)).toEqual(['google:pizza', 'google:coffee', 'google:bagels']);
+  });
+
+  it('recognizes food types without relying on the restaurant tag', () => {
+    expect(isFoodPlace(['steak_house'])).toBe(true);
+    expect(isFoodPlace(['ice_cream_shop'])).toBe(true);
+    expect(isFoodPlace(['food'])).toBe(true);
+    expect(isFoodPlace(['gas_station', 'convenience_store'])).toBe(false);
+    expect(isFoodPlace([])).toBe(false);
+    expect(isFoodPlace(undefined)).toBe(false);
+    // Prototype keys must not count as mapped food types.
+    expect(isFoodPlace(['constructor', 'toString', '__proto__'])).toBe(false);
+  });
+});
+
+describe('cuisine aliases reach the real dealbreaker filter', () => {
+  const googleBusiness = async (types: string[]) => {
+    mockPost.mockResolvedValue({ data: { places: [place({ types, primaryType: types[0] })] } });
+    const [b] = await search();
+    return b;
+  };
+
+  beforeEach(() => {
+    mockPost.mockReset();
+    mockHasKey.mockReturnValue(true);
+  });
+
+  it.each([
+    ['fast_food_restaurant', 'hotdogs'],
+    ['buffet_restaurant', 'buffets'],
+    ['steak_house', 'steakhouses'],
+    ['indian_restaurant', 'indpak'],
+    ['hamburger_restaurant', 'burgers'],
+    ['sushi_restaurant', 'sushi'],
+  ])('a %s is excluded by the %s dealbreaker', async (type, dealbreaker) => {
+    const b = await googleBusiness([type, 'restaurant', 'food']);
+    expect(computeVisibleResults([b], initialFilters, [], [])).toHaveLength(1);
+    expect(computeVisibleResults([b], initialFilters, [], [dealbreaker])).toHaveLength(0);
+  });
+
+  it('every Dealbreaker chip is reachable from some Google type', () => {
+    const googleTypes = [
+      'fast_food_restaurant', 'sushi_restaurant', 'buffet_restaurant', 'pizza_restaurant',
+      'mexican_restaurant', 'chinese_restaurant', 'indian_restaurant', 'thai_restaurant',
+      'italian_restaurant', 'hamburger_restaurant', 'seafood_restaurant', 'vegan_restaurant',
+    ];
+    const reachable = new Set(mapGoogleTypesToAliases(googleTypes));
+    for (const { alias } of COMMON_CUISINES) expect(reachable).toContain(alias);
+  });
+
+  it('does not throw on a prototype-named type', () => {
+    expect(mapGoogleTypesToAliases(['constructor', 'toString'])).toEqual(['constructor', 'toString']);
+  });
+});
+
+describe('getGooglePlaceDetails', () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+    mockHasKey.mockReturnValue(true);
+  });
+
+  it('requests one place with a saved-row field mask and maps it', async () => {
+    mockGet.mockResolvedValue({ data: place({ id: 'ChIJabc' }) });
+    const b = await getGooglePlaceDetails('ChIJabc');
+    const [path, config] = mockGet.mock.calls[0];
+    expect(path).toBe('/places/ChIJabc');
+    const mask: string = config.headers['X-Goog-FieldMask'];
+    expect(mask.split(',')).toEqual(expect.arrayContaining(['id', 'displayName', 'rating', 'priceLevel', 'businessStatus']));
+    // Details masks are not prefixed, and skip the hours/phone fields.
+    expect(mask).not.toMatch(/places\.|OpeningHours|PhoneNumber|photos/);
+    expect(b?.id).toBe('google:ChIJabc');
+    expect(b?.name).toBe('Pie Shop');
+    expect(b?.distance).toBe(0);
+  });
+
+  it('url-encodes the place id so it cannot change the request path', async () => {
+    mockGet.mockResolvedValue({ data: place() });
+    await getGooglePlaceDetails('../places:searchText?x=1');
+    expect(mockGet.mock.calls[0][0]).toBe('/places/..%2Fplaces%3AsearchText%3Fx%3D1');
+  });
+
+  it('returns null when the response has no usable place', async () => {
+    mockGet.mockResolvedValue({ data: {} });
+    expect(await getGooglePlaceDetails('gone')).toBeNull();
+  });
+
+  it('throws without calling the API when the key is missing', async () => {
+    mockHasKey.mockReturnValue(false);
+    await expect(getGooglePlaceDetails('x')).rejects.toThrow(/GOOGLE_API_KEY/);
+    expect(mockGet).not.toHaveBeenCalled();
   });
 });

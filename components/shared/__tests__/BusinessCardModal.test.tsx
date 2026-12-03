@@ -161,6 +161,24 @@ describe('BusinessCardModal', () => {
     expect(getByTestId('modal-backdrop')).toBeTruthy();
   });
 
+  it('shows Google Maps attribution for a Google place and nothing for Yelp', () => {
+    const google = render(
+      <TestHarness business={{ ...sampleBusiness, id: 'google:ChIJ1' }}>
+        <BusinessCardModal />
+      </TestHarness>
+    );
+    expect(google.getByText('Google Maps')).toBeTruthy();
+    google.unmount();
+
+    const yelp = render(
+      <TestHarness>
+        <BusinessCardModal />
+      </TestHarness>
+    );
+    expect(yelp.queryByText('Google Maps')).toBeNull();
+    expect(yelp.queryByText(/OpenStreetMap/)).toBeNull();
+  });
+
   it('should render BusinessQuickInfo by default', () => {
     const { getAllByText } = render(
       <TestHarness>

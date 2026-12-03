@@ -1,0 +1,103 @@
+import React from 'react';
+import { renderHook, act, waitFor } from '@testing-library/react-native';
+import { RootContext } from '../../context/RootContext';
+import { ActionType } from '../../context/actions';
+import { useSavedPlaceDetails, resetSavedPlaceDetailsSession } from '../../hooks/useSavedPlaceDetails';
+
+const mockGoogleDetails = jest.fn();
+jest.mock('../../providers/googleProvider', () => ({
+  getGooglePlaceDetails: (...args: any[]) => mockGoogleDetails(...args),
+}));
+const mockYelpDetails = jest.fn();
+jest.mock('../../api/yelp', () => ({
+  __esModule: true,
+  default: {},
+  getBusinessDetails: (...args: any[]) => mockYelpDetails(...args),
+}));
+
+const dispatch = jest.fn();
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+  <RootContext.Provider value={{ state: {} as any, dispatch }}>{children}</RootContext.Provider>
+);
+
+const filledIds = () =>
+  dispatch.mock.calls
+    .filter(([a]) => a.type === ActionType.FillSavedPlaces)
+    .flatMap(([a]) => a.payload.businesses.map((b: any) => b.id));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  resetSavedPlaceDetailsSession();
+  mockGoogleDetails.mockImplementation(async (placeId: string) => ({ id: `google:${placeId}`, name: `G ${placeId}` }));
+  mockYelpDetails.mockImplementation(async (id: string) => ({ id, name: `Y ${id}` }));
+});
+
+describe('useSavedPlaceDetails', () => {
+  it('reloads Google and Yelp ids and fills them into state', async () => {
+    renderHook(() => useSavedPlaceDetails(['google:abc', 'yelp-1']), { wrapper });
+    await waitFor(() => expect(filledIds()).toEqual(['google:abc', 'yelp-1']));
+    expect(mockGoogleDetails).toHaveBeenCalledWith('abc');
+    expect(mockYelpDetails).toHaveBeenCalledWith('yelp-1');
+  });
+
+  it('requests each id once per session, across remounts and duplicates', async () => {
+    const first = renderHook(() => useSavedPlaceDetails(['google:abc', 'google:abc']), { wrapper });
+    await waitFor(() => expect(filledIds()).toEqual(['google:abc']));
+    first.unmount();
+    renderHook(() => useSavedPlaceDetails(['google:abc']), { wrapper });
+    await act(async () => {});
+    expect(mockGoogleDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it('never calls a provider for ids it cannot reload (osm)', async () => {
+    const { result } = renderHook(() => useSavedPlaceDetails(['osm:node/1']), { wrapper });
+    await waitFor(() => expect(result.current.failedIds.has('osm:node/1')).toBe(true));
+    expect(mockGoogleDetails).not.toHaveBeenCalled();
+    expect(mockYelpDetails).not.toHaveBeenCalled();
+  });
+
+  it('reports failures (error or missing place) without filling, and retry recovers', async () => {
+    mockGoogleDetails.mockRejectedValueOnce(new Error('offline'));
+    mockYelpDetails.mockResolvedValueOnce(null);
+    const { result } = renderHook(() => useSavedPlaceDetails(['google:abc', 'yelp-1']), { wrapper });
+    await waitFor(() => expect([...result.current.failedIds].sort()).toEqual(['google:abc', 'yelp-1']));
+    expect(filledIds()).toEqual([]);
+
+    await act(async () => result.current.retry('google:abc'));
+    await waitFor(() => expect(result.current.failedIds.has('google:abc')).toBe(false));
+    expect(filledIds()).toEqual(['google:abc']);
+    expect(result.current.failedIds.has('yelp-1')).toBe(true);
+  });
+
+  it('shows earlier failures on a fresh mount instead of loading forever', async () => {
+    mockGoogleDetails.mockRejectedValueOnce(new Error('offline'));
+    const first = renderHook(() => useSavedPlaceDetails(['google:abc']), { wrapper });
+    await waitFor(() => expect(first.result.current.failedIds.has('google:abc')).toBe(true));
+    first.unmount();
+    const { result } = renderHook(() => useSavedPlaceDetails(['google:abc']), { wrapper });
+    expect(result.current.failedIds.has('google:abc')).toBe(true);
+    expect(mockGoogleDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it('keys the filled business by the saved id, not the response id', async () => {
+    mockYelpDetails.mockResolvedValueOnce({ id: 'some-other-id', name: 'Moved' });
+    renderHook(() => useSavedPlaceDetails(['yelp-1']), { wrapper });
+    await waitFor(() => expect(filledIds()).toEqual(['yelp-1']));
+  });
+
+  it('batches requests so a long list never fires all at once', async () => {
+    let inFlight = 0;
+    let peak = 0;
+    mockYelpDetails.mockImplementation(async (id: string) => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise(r => setTimeout(r, 1));
+      inFlight--;
+      return { id, name: id };
+    });
+    const ids = Array.from({ length: 12 }, (_, i) => `yelp-${i}`);
+    renderHook(() => useSavedPlaceDetails(ids), { wrapper });
+    await waitFor(() => expect(filledIds()).toHaveLength(12));
+    expect(peak).toBeLessThanOrEqual(5);
+  });
+});

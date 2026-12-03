@@ -181,13 +181,14 @@ describe('useHistory', () => {
       });
       
       expect(mockStorage.setItem).toHaveBeenCalledTimes(1);
-      expect(mockStorage.setItem).toHaveBeenCalledWith('storage:history:v1', [mockHistoryItem]);
+      // Yelp/Google entries persist ID-only: the provider name is stripped.
+      expect(mockStorage.setItem).toHaveBeenCalledWith('storage:history:v1', [{ ...mockHistoryItem, name: '' }]);
     });
 
     it('should not persist when history has not changed', async () => {
-      // Start with history in initial state
-      mockState.history = [mockHistoryItem];
-      mockStorage.getItem.mockResolvedValue([mockHistoryItem]);
+      // Start with history in initial state (already in the stored ID-only form)
+      mockState.history = [{ ...mockHistoryItem, name: '' }];
+      mockStorage.getItem.mockResolvedValue([{ ...mockHistoryItem, name: '' }]);
       
       const wrapper = createWrapper();
       const { rerender } = renderHook(() => useHistory(), { wrapper });

@@ -29,6 +29,7 @@ import ImageViewerModal from './ImageViewerModal';
 import {radius} from "../../theme";
 import { InteractiveCategoryTag } from './InteractiveCategoryTag';
 import { logSafe } from '../../utils/log';
+import ProviderAttribution from './ProviderAttribution';
 
 // Helper function to format distance
 const formatDistance = (meters: number): string => {
@@ -483,6 +484,9 @@ export function BusinessCardModal() {
                                     disableTapToFlip={true}
                                     disableSwipeToFlip={true}
                                 />
+                                {/* Google/OSM data needs attribution wherever it's shown,
+                                    and this sheet covers the results-list footer. */}
+                                <ProviderAttribution businesses={[businessForHook]} />
                             </View>
                         </Pressable>
                         )}

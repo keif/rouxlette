@@ -33,7 +33,9 @@ import {
 	HydrateDealbreakers,
 	SetLastSearch,
 	RequestSpin,
+	FillSavedPlaces,
 } from "./actions";
+import { fillSavedItems, fillHistory } from "../utils/savedPlaces";
 import { CategoryProps, BusinessProps } from "../hooks/useResults";
 import { YelpBusiness } from "../types/yelp";
 import { FavoriteItem, HistoryItem, HISTORY_MAX_ITEMS } from "../types/favorites";
@@ -240,6 +242,16 @@ export function appReducer(state: AppState, action: AppActions): AppState {
 				...state,
 				history: normalizedHistory,
 			};
+		case ActionType.FillSavedPlaces: {
+			const byId = new Map(action.payload.businesses.filter(b => b?.id).map(b => [b.id, b]));
+			if (byId.size === 0) return state;
+			const favorites = fillSavedItems(state.favorites, byId);
+			const blocked = fillSavedItems(state.blocked, byId);
+			const history = fillHistory(state.history, byId);
+			if (favorites === state.favorites && blocked === state.blocked && history === state.history) return state;
+			// Ids are unchanged, so blocked filtering of results doesn't need a recompute.
+			return { ...state, favorites, blocked, history };
+		}
 		case ActionType.AddSpinHistory:
 			return {
 				...state,
@@ -435,6 +447,11 @@ export const clearHistory = (): ClearHistory => ({
 export const hydrateHistory = (history: HistoryItem[]): HydrateHistory => ({
 	type: ActionType.HydrateHistory,
 	payload: { history },
+});
+
+export const fillSavedPlaces = (businesses: BusinessProps[]): FillSavedPlaces => ({
+	type: ActionType.FillSavedPlaces,
+	payload: { businesses },
 });
 
 export const addSpinHistory = (spin: SpinHistory): AddSpinHistory => ({

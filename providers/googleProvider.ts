@@ -53,24 +53,76 @@ const GENERIC_TYPES = new Set([
 ]);
 
 // Google cuisine types → the canonical (Yelp-style) alias space used by
-// COMMON_CUISINES and Dealbreakers (same target as osmCuisineMap). Anything not
-// listed falls back to the type with a `_restaurant` suffix stripped.
-const TYPE_TO_ALIAS: Record<string, string> = {
-  hamburger_restaurant: 'burgers',
-  indian_restaurant: 'indpak',
-  american_restaurant: 'tradamerican',
-  coffee_shop: 'coffee',
-  cafe: 'cafes',
-  bar: 'bars',
-  bakery: 'bakeries',
+// COMMON_CUISINES (the Dealbreaker chips) and FOOD_CATEGORIES, same target as
+// osmCuisineMap. applyFilters matches aliases exactly, so a type that lands on
+// the wrong alias silently slips past a dealbreaker. Where the two lists disagree
+// (fast food is `hotdogs` in COMMON_CUISINES but `fastfood` in FOOD_CATEGORIES;
+// Indian is `indpak` vs `indian`) emit both. Anything not listed falls back to
+// the type with a `_restaurant` suffix stripped (chinese, thai, sushi, ...).
+const TYPE_TO_ALIAS: Record<string, string[]> = {
+  fast_food_restaurant: ['hotdogs', 'fastfood'],
+  hot_dog_restaurant: ['hotdogs'],
+  hot_dog_stand: ['hotdogs'],
+  hamburger_restaurant: ['burgers'],
+  indian_restaurant: ['indpak', 'indian'],
+  american_restaurant: ['tradamerican'],
+  buffet_restaurant: ['buffets'],
+  steak_house: ['steakhouses'],
+  barbecue_restaurant: ['bbq'],
+  middle_eastern_restaurant: ['mideastern'],
+  asian_restaurant: ['asian'],
+  latin_american_restaurant: ['latin'],
+  soul_food_restaurant: ['soulfood'],
+  chicken_wings_restaurant: ['chicken_wings'],
+  taco_restaurant: ['tacos'],
+  breakfast_restaurant: ['breakfast_brunch'],
+  brunch_restaurant: ['breakfast_brunch'],
+  sandwich_shop: ['sandwiches'],
+  deli: ['delis'],
+  diner: ['diners'],
+  dessert_restaurant: ['desserts'],
+  dessert_shop: ['desserts'],
+  ice_cream_shop: ['icecream'],
+  juice_shop: ['juicebars'],
+  coffee_shop: ['coffee'],
+  tea_house: ['coffee'],
+  cafe: ['cafes'],
+  bar: ['bars'],
+  wine_bar: ['wine_bars'],
+  bakery: ['bakeries'],
 };
+
+// Own-property lookup: a type string like "constructor" must not hit Object.prototype.
+const aliasesFor = (t: string): string[] | undefined =>
+  Object.prototype.hasOwnProperty.call(TYPE_TO_ALIAS, t) ? TYPE_TO_ALIAS[t] : undefined;
 
 export function mapGoogleTypesToAliases(types: string[] | undefined): string[] {
   if (!Array.isArray(types)) return [];
   const aliases = types
     .filter(t => typeof t === 'string' && !GENERIC_TYPES.has(t))
-    .map(t => TYPE_TO_ALIAS[t] ?? t.replace(/_restaurant$/, ''));
+    .flatMap(t => aliasesFor(t) ?? [t.replace(/_restaurant$/, '')]);
   return [...new Set(aliases)];
+}
+
+// Food & drink types beyond `restaurant`/`food`/`*_restaurant` and the alias map.
+const OTHER_FOOD_TYPES = new Set([
+  'meal_takeaway', 'meal_delivery', 'food_court', 'cafeteria', 'pub', 'bar_and_grill',
+  'bagel_shop', 'donut_shop', 'acai_shop', 'cat_cafe', 'dog_cafe', 'confectionery',
+]);
+
+/**
+ * `includedType: 'restaurant'` only biases Text Search; without
+ * strictTypeFiltering Google still returns non-food places (e.g. an address-like
+ * term matching a store). Strict filtering would also drop food places Google
+ * doesn't tag `restaurant` (coffee shops, bakeries), so filter client-side on
+ * any food type instead.
+ */
+export function isFoodPlace(types: string[] | undefined): boolean {
+  if (!Array.isArray(types)) return false;
+  return types.some(t =>
+    typeof t === 'string' &&
+    (t === 'restaurant' || t === 'food' || t.endsWith('_restaurant') || aliasesFor(t) !== undefined || OTHER_FOOD_TYPES.has(t)),
+  );
 }
 
 const hhmm = (hour = 0, minute = 0) =>
@@ -117,14 +169,15 @@ export function mapGoogleHours(current: any, regular?: any): HoursProps[] | unde
   return [{ hours_type: 'REGULAR', is_open_now: openNow, open }];
 }
 
-function toBusiness(place: any, origin: { latitude: number; longitude: number }): BusinessProps | null {
+// origin is omitted for saved-place reloads, where distance isn't shown.
+function toBusiness(place: any, origin?: { latitude: number; longitude: number }): BusinessProps | null {
   const name: string | undefined = place?.displayName?.text;
   const lat = place?.location?.latitude;
   const lon = place?.location?.longitude;
   if (!place?.id || !name || typeof lat !== 'number' || typeof lon !== 'number') return null;
 
   const aliases = mapGoogleTypesToAliases(place.types);
-  const primaryAlias = place.primaryType ? mapGoogleTypesToAliases([place.primaryType])[0] : undefined;
+  const primaryAliases = place.primaryType ? mapGoogleTypesToAliases([place.primaryType]) : [];
   const primaryTitle: string | undefined = place.primaryTypeDisplayName?.text;
   const address: string = place.formattedAddress ?? '';
 
@@ -135,14 +188,14 @@ function toBusiness(place: any, origin: { latitude: number; longitude: number })
     alias: '',
     name,
     coordinates: { latitude: lat, longitude: lon },
-    categories: aliases.map(a => ({ alias: a, title: a === primaryAlias && primaryTitle ? primaryTitle : a })),
+    categories: aliases.map(a => ({ alias: a, title: primaryAliases.includes(a) && primaryTitle ? primaryTitle : a })),
     rating: typeof place.rating === 'number' ? place.rating : 0,
     review_count: typeof place.userRatingCount === 'number' ? place.userRatingCount : 0,
     price: PRICE_LEVEL[place.priceLevel] ?? '',
     hours: mapGoogleHours(place.currentOpeningHours, place.regularOpeningHours),
     // Yelp's is_closed means "permanently closed"; also drop temporary closures.
     is_closed: place.businessStatus === 'CLOSED_PERMANENTLY' || place.businessStatus === 'CLOSED_TEMPORARILY',
-    distance: Math.round(haversineKm(origin, { latitude: lat, longitude: lon }) * 1000),
+    distance: origin ? Math.round(haversineKm(origin, { latitude: lat, longitude: lon }) * 1000) : 0,
     display_phone: place.nationalPhoneNumber ?? '',
     phone: (place.internationalPhoneNumber ?? '').replace(/[^\d+]/g, ''),
     image_url: '',
@@ -206,8 +259,39 @@ export const googleProvider: RestaurantProvider = {
     const businesses: BusinessProps[] = [];
     for (const place of places) {
       const business = toBusiness(place, coordinates);
-      if (business && business.distance <= radius) businesses.push(business);
+      if (business && isFoodPlace(place.types) && business.distance <= radius) businesses.push(business);
     }
     return businesses;
   },
 };
+
+// Saved rows show name, cuisine, address, rating, price and closed status, so
+// ask for only those. No hours/phones: the detail sheet for a saved place never
+// had them, and leaving them out keeps each reload in a cheaper tier.
+const DETAILS_FIELD_MASK = [
+  'id',
+  'displayName',
+  'formattedAddress',
+  'location',
+  'types',
+  'primaryType',
+  'primaryTypeDisplayName',
+  'businessStatus',
+  'rating',
+  'userRatingCount',
+  'priceLevel',
+].join(',');
+
+/**
+ * Place Details (New) for a saved `google:` entry. Place IDs are the only
+ * Google content we may store, so saved places are reloaded from here each
+ * session. Returns null when Google no longer has the place.
+ */
+export async function getGooglePlaceDetails(placeId: string, signal?: AbortSignal): Promise<BusinessProps | null> {
+  if (!hasGooglePlacesKey()) throw new Error('Google provider requires GOOGLE_API_KEY');
+  const response = await googlePlaces.get(`/places/${encodeURIComponent(placeId)}`, {
+    headers: { 'X-Goog-FieldMask': DETAILS_FIELD_MASK },
+    signal,
+  });
+  return toBusiness(response?.data);
+}

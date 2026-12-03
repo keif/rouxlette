@@ -1,10 +1,11 @@
 import { useContext, useCallback, useEffect, useRef } from 'react';
 import { RootContext } from '../context/RootContext';
 import { addBlocked, removeBlocked, hydrateBlocked } from '../context/reducer';
-import { FavoriteItem, DEBOUNCE_PERSISTENCE_MS } from '../types/favorites';
+import { DEBOUNCE_PERSISTENCE_MS } from '../types/favorites';
 import { BusinessProps } from './useResults';
 import usePersistentStorage from './usePersistentStorage';
 import { logSafe } from '../utils/log';
+import { businessToSavedItem, toStorableSavedItems } from '../utils/savedPlaces';
 
 const STORAGE_KEY_BLOCKED = 'blocked';
 
@@ -34,7 +35,8 @@ export function useBlocked() {
         const storedBlocked = await storage.getItem(STORAGE_KEY_BLOCKED);
         if (storedBlocked && Array.isArray(storedBlocked)) {
           logSafe('[useBlocked] Hydrating blocked', { count: storedBlocked.length });
-          dispatch(hydrateBlocked(storedBlocked));
+          // Strip on load so pre-existing entries drop stored provider content.
+          dispatch(hydrateBlocked(toStorableSavedItems(storedBlocked)));
           lastPersistedRef.current = JSON.stringify(storedBlocked);
         }
       } catch (error) {
@@ -50,13 +52,14 @@ export function useBlocked() {
     // Don't persist until we've hydrated
     if (!blockedHydrated) return;
 
-    const currentJson = JSON.stringify(state.blocked);
+    const storable = toStorableSavedItems(state.blocked);
+    const currentJson = JSON.stringify(storable);
     // Skip if nothing changed
     if (currentJson === lastPersistedRef.current) return;
 
     const persistBlocked = async () => {
       try {
-        await storage.setItem(STORAGE_KEY_BLOCKED, state.blocked);
+        await storage.setItem(STORAGE_KEY_BLOCKED, storable);
         lastPersistedRef.current = currentJson;
         logSafe('[useBlocked] Persisted blocked', { count: state.blocked.length });
       } catch (error) {
@@ -67,26 +70,6 @@ export function useBlocked() {
     persistBlocked();
   }, [state.blocked, storage]);
 
-  // Helper to convert BusinessProps to FavoriteItem (reused for blocked)
-  const businessToBlockedItem = useCallback((business: BusinessProps): FavoriteItem => {
-    return {
-      id: business.id,
-      name: business.name,
-      categories: business.categories?.map(c => c.title?.toLowerCase() || c.alias?.toLowerCase()).filter(Boolean) || [],
-      imageUrl: business.image_url,
-      rating: business.rating,
-      price: business.price,
-      isClosed: business.is_closed,
-      location: {
-        city: business.location?.city,
-        address1: business.location?.address1,
-        latitude: business.coordinates?.latitude,
-        longitude: business.coordinates?.longitude,
-      },
-      addedAt: Date.now(),
-    };
-  }, []);
-
   // Check if a business is blocked
   const isBlocked = useCallback((businessId: string): boolean => {
     return state.blocked.some(item => item.id === businessId);
@@ -94,10 +77,10 @@ export function useBlocked() {
 
   // Add a blocked item
   const addBlockedItem = useCallback((business: BusinessProps) => {
-    const blockedItem = businessToBlockedItem(business);
+    const blockedItem = businessToSavedItem(business);
     logSafe('[useBlocked] Adding blocked', { businessId: business.id, name: business.name });
     dispatch(addBlocked(blockedItem));
-  }, [dispatch, businessToBlockedItem]);
+  }, [dispatch]);
 
   // Remove a blocked item
   const removeBlockedItem = useCallback((businessId: string) => {
