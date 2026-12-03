@@ -1,0 +1,325 @@
+import { googleProvider, mapGoogleHours, mapGoogleTypesToAliases } from '../googleProvider';
+
+const mockHasKey = jest.fn(() => true);
+jest.mock('../../api/googlePlaces', () => ({
+  __esModule: true,
+  default: { post: jest.fn() },
+  hasGooglePlacesKey: () => mockHasKey(),
+}));
+import googlePlaces from '../../api/googlePlaces';
+const mockPost = (googlePlaces as any).post as jest.Mock;
+
+const origin = { latitude: 40, longitude: -83 };
+
+const place = (overrides: any = {}) => ({
+  id: 'ChIJ123',
+  displayName: { text: 'Pie Shop' },
+  formattedAddress: '123 Main St, Columbus, OH 43215, USA',
+  location: { latitude: 40.001, longitude: -83 }, // ~111 m north
+  types: ['pizza_restaurant', 'restaurant', 'food', 'point_of_interest', 'establishment'],
+  primaryType: 'pizza_restaurant',
+  primaryTypeDisplayName: { text: 'Pizza restaurant' },
+  businessStatus: 'OPERATIONAL',
+  rating: 4.5,
+  userRatingCount: 321,
+  priceLevel: 'PRICE_LEVEL_MODERATE',
+  nationalPhoneNumber: '(614) 555-1234',
+  internationalPhoneNumber: '+1 614-555-1234',
+  currentOpeningHours: {
+    openNow: true,
+    periods: [{ open: { day: 1, hour: 11, minute: 0 }, close: { day: 1, hour: 22, minute: 30 } }],
+  },
+  ...overrides,
+});
+
+const search = (overrides: any = {}) =>
+  googleProvider.search({ term: 'pizza', coordinates: origin, radiusMeters: 1600, ...overrides });
+
+describe('googleProvider', () => {
+  beforeEach(() => {
+    mockPost.mockReset();
+    mockHasKey.mockReturnValue(true);
+  });
+
+  it('has id google and cachePolicy no-store (Places terms forbid caching)', () => {
+    expect(googleProvider.id).toBe('google');
+    expect(googleProvider.cachePolicy).toBe('no-store');
+  });
+
+  it('sends a Text Search biased to the search circle with a field mask', async () => {
+    mockPost.mockResolvedValue({ data: { places: [] } });
+    await search();
+    const [path, body, opts] = mockPost.mock.calls[0];
+    expect(path).toBe('/places:searchText');
+    expect(body.textQuery).toBe('pizza');
+    expect(body.includedType).toBe('restaurant');
+    expect(body.pageSize).toBe(20);
+    expect(body.locationBias.circle).toEqual({ center: origin, radius: 1600 });
+    expect(opts.headers['X-Goog-FieldMask']).toContain('places.currentOpeningHours');
+    expect(opts.headers['X-Goog-FieldMask']).toContain('places.regularOpeningHours');
+    // Photos are billed per render; they must not be requested.
+    expect(opts.headers['X-Goog-FieldMask']).not.toContain('photos');
+  });
+
+  it('defaults an empty or whitespace term to "restaurants"', async () => {
+    mockPost.mockResolvedValue({ data: { places: [] } });
+    await search({ term: '   ' });
+    expect(mockPost.mock.calls[0][1].textQuery).toBe('restaurants');
+  });
+
+  it('clamps the radius to the 50 km Places limit and to at least 1 m', async () => {
+    mockPost.mockResolvedValue({ data: { places: [] } });
+    await search({ radiusMeters: 80000 });
+    await search({ radiusMeters: 0 });
+    expect(mockPost.mock.calls[0][1].locationBias.circle.radius).toBe(50000);
+    expect(mockPost.mock.calls[1][1].locationBias.circle.radius).toBe(1);
+  });
+
+  it('passes a term with injection-style characters through as plain JSON data', async () => {
+    mockPost.mockResolvedValue({ data: { places: [] } });
+    const term = `pizza'; DROP TABLE places;-- <script>alert(1)</script>`;
+    await search({ term });
+    expect(mockPost.mock.calls[0][1].textQuery).toBe(term);
+  });
+
+  it('maps a place into a Yelp-shaped BusinessProps', async () => {
+    mockPost.mockResolvedValue({ data: { places: [place()] } });
+    const [b] = await search();
+    expect(b.id).toBe('google:ChIJ123');
+    expect(b.name).toBe('Pie Shop');
+    expect(b.rating).toBe(4.5);
+    expect(b.review_count).toBe(321);
+    expect(b.price).toBe('$$');
+    expect(b.is_closed).toBe(false);
+    expect(b.categories).toEqual([{ alias: 'pizza', title: 'Pizza restaurant' }]);
+    expect(b.distance).toBeGreaterThan(100);
+    expect(b.distance).toBeLessThan(125);
+    expect(b.display_phone).toBe('(614) 555-1234');
+    expect(b.phone).toBe('+16145551234');
+    expect(b.location.address1).toBe('123 Main St');
+    expect(b.location.display_address).toEqual(['123 Main St, Columbus, OH 43215, USA']);
+    // No photo or Yelp link for Google results.
+    expect(b.image_url).toBe('');
+    expect(b.url).toBe('');
+    expect(b.hours?.[0].is_open_now).toBe(true);
+  });
+
+  it('marks permanently and temporarily closed places as closed', async () => {
+    mockPost.mockResolvedValue({
+      data: {
+        places: [
+          place({ id: 'a', businessStatus: 'CLOSED_PERMANENTLY' }),
+          place({ id: 'b', businessStatus: 'CLOSED_TEMPORARILY' }),
+          place({ id: 'c', businessStatus: undefined }),
+        ],
+      },
+    });
+    const out = await search();
+    expect(out.map(b => b.is_closed)).toEqual([true, true, false]);
+  });
+
+  it('drops places outside the radius (locationBias is not a hard limit)', async () => {
+    mockPost.mockResolvedValue({
+      data: { places: [place({ id: 'near' }), place({ id: 'far', location: { latitude: 41, longitude: -83 } })] },
+    });
+    const out = await search();
+    expect(out.map(b => b.id)).toEqual(['google:near']);
+  });
+
+  it('skips places missing id, name or numeric coordinates', async () => {
+    mockPost.mockResolvedValue({
+      data: {
+        places: [
+          null,
+          place({ id: undefined }),
+          place({ displayName: undefined }),
+          place({ displayName: { text: '' } }),
+          place({ location: { latitude: '40', longitude: -83 } }),
+          place({ location: undefined }),
+          place({ id: 'ok' }),
+        ],
+      },
+    });
+    const out = await search();
+    expect(out.map(b => b.id)).toEqual(['google:ok']);
+  });
+
+  it('fills safe defaults when optional fields are absent', async () => {
+    mockPost.mockResolvedValue({
+      data: {
+        places: [
+          {
+            id: 'bare',
+            displayName: { text: 'Bare' },
+            location: { latitude: 40, longitude: -83 },
+          },
+        ],
+      },
+    });
+    const [b] = await search();
+    expect(b.rating).toBe(0);
+    expect(b.review_count).toBe(0);
+    expect(b.price).toBe('');
+    expect(b.categories).toEqual([]);
+    expect(b.hours).toBeUndefined();
+    expect(b.phone).toBe('');
+    expect(b.location.address1).toBe('');
+    expect(b.location.display_address).toEqual([]);
+    expect(b.distance).toBe(0);
+  });
+
+  it('maps an unknown price level to an empty string', async () => {
+    mockPost.mockResolvedValue({ data: { places: [place({ priceLevel: 'PRICE_LEVEL_FREE' })] } });
+    const [b] = await search();
+    expect(b.price).toBe('');
+  });
+
+  it('returns [] when the response has no places array', async () => {
+    mockPost.mockResolvedValue({ data: {} });
+    expect(await search()).toEqual([]);
+    mockPost.mockResolvedValue(undefined);
+    expect(await search()).toEqual([]);
+  });
+
+  it('throws without calling the API when there are no coordinates', async () => {
+    await expect(search({ coordinates: null, locationLabel: 'Columbus, OH' })).rejects.toThrow(/coordinates/);
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it('throws without calling the API when the API key is missing', async () => {
+    mockHasKey.mockReturnValue(false);
+    await expect(search()).rejects.toThrow(/GOOGLE_API_KEY/);
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it('propagates request failures so the registry can fall through', async () => {
+    mockPost.mockRejectedValue(Object.assign(new Error('Request failed with status code 403'), { response: { status: 403 } }));
+    await expect(search()).rejects.toThrow('403');
+  });
+});
+
+describe('mapGoogleTypesToAliases', () => {
+  it('drops generic types, maps overrides, strips _restaurant and dedupes', () => {
+    expect(
+      mapGoogleTypesToAliases([
+        'restaurant',
+        'food',
+        'hamburger_restaurant',
+        'indian_restaurant',
+        'american_restaurant',
+        'coffee_shop',
+        'cafe',
+        'thai_restaurant',
+        'thai_restaurant',
+        'bar',
+      ]),
+    ).toEqual(['burgers', 'indpak', 'tradamerican', 'coffee', 'cafes', 'thai', 'bars']);
+  });
+
+  it('drops service/fulfilment tags seen in live responses', () => {
+    expect(
+      mapGoogleTypesToAliases([
+        'pizza_restaurant',
+        'pizza_delivery',
+        'meal_delivery',
+        'food_delivery',
+        'meal_takeaway',
+        'catering_service',
+        'shipping_service',
+        'service',
+        'food_store',
+        'sports_bar',
+      ]),
+    ).toEqual(['pizza', 'sports_bar']);
+  });
+
+  it('handles undefined, empty and non-string entries', () => {
+    expect(mapGoogleTypesToAliases(undefined)).toEqual([]);
+    expect(mapGoogleTypesToAliases([])).toEqual([]);
+    expect(mapGoogleTypesToAliases([null as any, 42 as any, 'sushi_restaurant'])).toEqual(['sushi']);
+  });
+});
+
+describe('mapGoogleHours', () => {
+  it('returns undefined when there are no hours or openNow is unknown', () => {
+    expect(mapGoogleHours(undefined)).toBeUndefined();
+    expect(mapGoogleHours(null)).toBeUndefined();
+    expect(mapGoogleHours({ periods: [] })).toBeUndefined();
+    expect(mapGoogleHours(undefined, { periods: [] })).toBeUndefined();
+  });
+
+  it('takes openNow from current hours but the weekly schedule from regular hours', () => {
+    // Live shape: current hours start today at 00:00, so yesterday's overnight
+    // period (Tue 11:00 → Wed 02:30) appears as a truncated Wed 00:00–02:30 slot.
+    const current = {
+      openNow: false,
+      periods: [
+        { open: { day: 3, hour: 0, minute: 0 }, close: { day: 3, hour: 2, minute: 30 } },
+        { open: { day: 3, hour: 11, minute: 0 }, close: { day: 4, hour: 2, minute: 30 } },
+      ],
+    };
+    const regular = {
+      openNow: true,
+      periods: [
+        { open: { day: 2, hour: 11, minute: 0 }, close: { day: 3, hour: 2, minute: 30 } },
+        { open: { day: 3, hour: 11, minute: 0 }, close: { day: 4, hour: 2, minute: 30 } },
+      ],
+    };
+    const [h] = mapGoogleHours(current, regular)!;
+    expect(h.is_open_now).toBe(false); // current wins (special hours)
+    expect(h.open).toEqual([
+      { day: 1, start: '1100', end: '0230', is_overnight: true },
+      { day: 2, start: '1100', end: '0230', is_overnight: true },
+    ]);
+  });
+
+  it('falls back to regular openNow and to current periods when one side is missing', () => {
+    const periods = [{ open: { day: 1, hour: 9, minute: 0 }, close: { day: 1, hour: 17, minute: 0 } }];
+    expect(mapGoogleHours(undefined, { openNow: true, periods })![0].is_open_now).toBe(true);
+    expect(mapGoogleHours({ openNow: true, periods }, undefined)![0].open).toEqual([
+      { day: 0, start: '0900', end: '1700', is_overnight: false },
+    ]);
+  });
+
+  it('converts Sunday=0 days to Monday=0 and formats HHMM', () => {
+    const [h] = mapGoogleHours({
+      openNow: false,
+      periods: [
+        { open: { day: 0, hour: 9, minute: 5 }, close: { day: 0, hour: 17, minute: 0 } }, // Sunday
+        { open: { day: 1, hour: 11, minute: 30 }, close: { day: 1, hour: 21, minute: 0 } }, // Monday
+      ],
+    })!;
+    expect(h.is_open_now).toBe(false);
+    expect(h.hours_type).toBe('REGULAR');
+    expect(h.open).toEqual([
+      { day: 6, start: '0905', end: '1700', is_overnight: false },
+      { day: 0, start: '1130', end: '2100', is_overnight: false },
+    ]);
+  });
+
+  it('flags periods that close on a later day as overnight', () => {
+    const [h] = mapGoogleHours({
+      openNow: true,
+      periods: [{ open: { day: 5, hour: 18, minute: 0 }, close: { day: 6, hour: 2, minute: 0 } }],
+    })!;
+    expect(h.open).toEqual([{ day: 4, start: '1800', end: '0200', is_overnight: true }]);
+  });
+
+  it('expands an open-24/7 place (single period, no close) to every day', () => {
+    const [h] = mapGoogleHours({ openNow: true, periods: [{ open: { day: 0, hour: 0, minute: 0 } }] })!;
+    expect(h.open).toHaveLength(7);
+    expect(h.open.every(o => o.start === '0000' && o.end === '2359' && !o.is_overnight)).toBe(true);
+  });
+
+  it('defaults missing hour/minute to 00 and skips malformed periods', () => {
+    const [h] = mapGoogleHours({
+      openNow: true,
+      periods: [
+        { open: { day: 2 }, close: { day: 2, hour: 12 } },
+        { open: { day: 3, hour: 9 } }, // no close, but not the 24/7 shape (2 periods)
+        null,
+      ],
+    })!;
+    expect(h.open).toEqual([{ day: 1, start: '0000', end: '1200', is_overnight: false }]);
+  });
+});

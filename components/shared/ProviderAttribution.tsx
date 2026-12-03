@@ -3,15 +3,26 @@ import { Text, StyleSheet } from 'react-native';
 import { BusinessProps } from '../../hooks/useResults';
 import { supperClub } from '../../theme/supperClub';
 
+const hasPrefix = (businesses: BusinessProps[], prefix: string) =>
+  businesses.some(b => typeof b.id === 'string' && b.id.startsWith(prefix));
+
 /**
- * ODbL compliance: whenever any displayed business originates from OpenStreetMap
- * (its `id` is prefixed `osm:`), we must surface "© OpenStreetMap contributors".
+ * Required data attribution for non-Yelp providers, keyed off the id prefix:
+ * - `osm:`    → ODbL: "© OpenStreetMap contributors"
+ * - `google:` → Places policy: "Google Maps" when results show without a Google map
  * For all-Yelp result sets this renders nothing, preserving the existing look.
  */
 export const ProviderAttribution: React.FC<{ businesses: BusinessProps[] }> = ({ businesses }) => {
-  const hasOsm = businesses.some(b => typeof b.id === 'string' && b.id.startsWith('osm:'));
-  if (!hasOsm) return null;
-  return <Text style={styles.text}>Data © OpenStreetMap contributors</Text>;
+  const hasGoogle = hasPrefix(businesses, 'google:');
+  const hasOsm = hasPrefix(businesses, 'osm:');
+  if (!hasGoogle && !hasOsm) return null;
+  return (
+    <>
+      {/* Google requires the "Google Maps" text unmodified and untranslated. */}
+      {hasGoogle && <Text style={styles.text}>Google Maps</Text>}
+      {hasOsm && <Text style={styles.text}>Data © OpenStreetMap contributors</Text>}
+    </>
+  );
 };
 
 const styles = StyleSheet.create({
