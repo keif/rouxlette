@@ -327,6 +327,17 @@ describe('useHistory', () => {
       expect(firstAddHistoryEntry).toBe(secondAddHistoryEntry);
     });
 
+    it('keeps the picked place in memory so its row opens with real details', async () => {
+      const { getLoadedPlace } = require('../../hooks/useSavedPlaceDetails');
+      const wrapper = createWrapper();
+      const { result } = renderHook(() => useHistory(), { wrapper });
+      const picked = { id: 'google:picked', name: 'Pie Shop', location: { address1: '1 Real St' } } as any;
+      act(() => {
+        result.current.addHistoryEntry({ business: picked, source: 'spin' });
+      });
+      expect(getLoadedPlace('google:picked')).toBe(picked);
+    });
+
     it('should add history entry correctly', async () => {
       const wrapper = createWrapper();
       const { result } = renderHook(() => useHistory(), { wrapper });

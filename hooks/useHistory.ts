@@ -6,6 +6,7 @@ import { BusinessProps } from './useResults';
 import usePersistentStorage from './usePersistentStorage';
 import { logSafe, safeStringify } from '../utils/log';
 import { toStorableHistory } from '../utils/savedPlaces';
+import { rememberPlace } from './useSavedPlaceDetails';
 
 // Utility to generate UUID for history items
 const generateId = (): string => {
@@ -149,6 +150,9 @@ export function useHistory() {
       hasContext: !!context 
     });
     
+    // History stores only the name in memory; keep the full place for this
+    // session so tapping the row opens its address, not the search location.
+    rememberPlace(business);
     dispatch(addHistory(historyItem));
   }, [dispatch]);
 

@@ -2,7 +2,7 @@ import React from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { RootContext } from '../../context/RootContext';
 import { ActionType } from '../../context/actions';
-import { useSavedPlaceDetails, resetSavedPlaceDetailsSession, getLoadedPlace } from '../../hooks/useSavedPlaceDetails';
+import { useSavedPlaceDetails, resetSavedPlaceDetailsSession, getLoadedPlace, rememberPlace } from '../../hooks/useSavedPlaceDetails';
 
 const mockGoogleDetails = jest.fn();
 jest.mock('../../providers/googleProvider', () => ({
@@ -165,5 +165,13 @@ describe('useSavedPlaceDetails', () => {
     // Once settled, a new tap may request again.
     await act(async () => result.current.retry('yelp-old'));
     expect(mockYelpDetails).toHaveBeenCalledTimes(2);
+  });
+
+  it('remembers a place picked this session without any request', () => {
+    rememberPlace({ id: 'google:new', name: 'Just Picked', location: { address1: '9 Real Rd' } } as any);
+    rememberPlace(null as any);
+    rememberPlace({ name: 'no id' } as any);
+    expect(getLoadedPlace('google:new')?.location.address1).toBe('9 Real Rd');
+    expect(mockGoogleDetails).not.toHaveBeenCalled();
   });
 });

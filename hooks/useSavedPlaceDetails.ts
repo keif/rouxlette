@@ -30,6 +30,11 @@ export function getLoadedPlace(id: string): BusinessProps | undefined {
   return loadedThisSession.get(id);
 }
 
+/** Keep a place picked this session (in memory only) so its row opens with real details. */
+export function rememberPlace(business: BusinessProps) {
+  if (business?.id) loadedThisSession.set(business.id, business);
+}
+
 export async function fetchPlaceDetails(id: string): Promise<BusinessProps | null> {
   if (id.startsWith(GOOGLE_PREFIX)) return getGooglePlaceDetails(id.slice(GOOGLE_PREFIX.length));
   // Bare ids are Yelp. Other prefixes (osm:) keep their stored content.
