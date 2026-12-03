@@ -15,11 +15,7 @@ const linking: LinkingOptions<RootStackParamList> = {
     screens: {
       Root: {
         screens: {
-          Search: {
-            screens: {
-              SearchScreen: 'search',
-            },
-          },
+          Search: 'search',
         },
       },
       NotFound: '*',
