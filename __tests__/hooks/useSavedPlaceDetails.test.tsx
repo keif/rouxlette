@@ -2,7 +2,7 @@ import React from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { RootContext } from '../../context/RootContext';
 import { ActionType } from '../../context/actions';
-import { useSavedPlaceDetails, resetSavedPlaceDetailsSession } from '../../hooks/useSavedPlaceDetails';
+import { useSavedPlaceDetails, resetSavedPlaceDetailsSession, getLoadedPlace } from '../../hooks/useSavedPlaceDetails';
 
 const mockGoogleDetails = jest.fn();
 jest.mock('../../providers/googleProvider', () => ({
@@ -99,5 +99,28 @@ describe('useSavedPlaceDetails', () => {
     renderHook(() => useSavedPlaceDetails(ids), { wrapper });
     await waitFor(() => expect(filledIds()).toHaveLength(12));
     expect(peak).toBeLessThanOrEqual(5);
+  });
+
+  it('does not refetch queued ids when the pending list shrinks mid-load', async () => {
+    mockYelpDetails.mockImplementation(async (id: string) => {
+      await new Promise(r => setTimeout(r, 1));
+      return { id, name: id };
+    });
+    const ids = Array.from({ length: 12 }, (_, i) => `yelp-${i}`);
+    // Mirror the screens: the pending list drops ids as each batch fills.
+    const { rerender } = renderHook(({ list }: { list: string[] }) => useSavedPlaceDetails(list), { wrapper, initialProps: { list: ids } });
+    await waitFor(() => expect(filledIds().length).toBeGreaterThanOrEqual(5));
+    rerender({ list: ids.filter(id => !filledIds().includes(id)) });
+    await waitFor(() => expect(filledIds()).toHaveLength(12));
+    expect(mockYelpDetails).toHaveBeenCalledTimes(12);
+  });
+
+  it('keeps reloaded details in memory for opening a saved row', async () => {
+    mockGoogleDetails.mockResolvedValueOnce({ id: 'google:abc', name: 'G', location: { address1: '1 Real St' } });
+    renderHook(() => useSavedPlaceDetails(['google:abc']), { wrapper });
+    await waitFor(() => expect(getLoadedPlace('google:abc')?.name).toBe('G'));
+    expect(getLoadedPlace('google:abc')?.location.address1).toBe('1 Real St');
+    resetSavedPlaceDetailsSession();
+    expect(getLoadedPlace('google:abc')).toBeUndefined();
   });
 });

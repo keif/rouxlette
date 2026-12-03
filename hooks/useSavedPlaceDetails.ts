@@ -18,6 +18,13 @@ const attempted = new Set<string>();
 // Kept at module level too, so a screen remounted after a failure still shows
 // "tap to retry" instead of a spinner for a request that will never run.
 const failedThisSession = new Set<string>();
+// Reloaded details, in memory only, for screens that need more than the
+// fields copied into the saved entry (e.g. opening a history row).
+const loadedThisSession = new Map<string, BusinessProps>();
+
+export function getLoadedPlace(id: string): BusinessProps | undefined {
+  return loadedThisSession.get(id);
+}
 
 export async function fetchPlaceDetails(id: string): Promise<BusinessProps | null> {
   if (id.startsWith(GOOGLE_PREFIX)) return getGooglePlaceDetails(id.slice(GOOGLE_PREFIX.length));
@@ -37,9 +44,13 @@ export function useSavedPlaceDetails(ids: string[]) {
   const [failedIds, setFailedIds] = useState<Set<string>>(() => new Set(failedThisSession));
 
   const load = useCallback(async (toLoad: string[]) => {
+    // Reserve every id before the first await: each filled batch re-renders the
+    // screen, and the effect must not start a second load for ids still queued.
+    // ponytail: concurrency is per load() call; overlapping loads (a retry during
+    // a long initial load) can exceed BATCH_SIZE briefly. Add a shared queue if that matters.
+    toLoad.forEach(id => attempted.add(id));
     for (let i = 0; i < toLoad.length; i += BATCH_SIZE) {
       const batch = toLoad.slice(i, i + BATCH_SIZE);
-      batch.forEach(id => attempted.add(id));
       const settled = await Promise.allSettled(batch.map(fetchPlaceDetails));
       const loaded: BusinessProps[] = [];
       const failed: string[] = [];
@@ -47,6 +58,7 @@ export function useSavedPlaceDetails(ids: string[]) {
         if (r.status === 'fulfilled' && r.value?.name) loaded.push({ ...r.value, id: batch[j] });
         else failed.push(batch[j]);
       });
+      loaded.forEach(b => loadedThisSession.set(b.id, b));
       if (loaded.length) dispatch(fillSavedPlaces(loaded));
       loaded.forEach(b => failedThisSession.delete(b.id));
       failed.forEach(id => failedThisSession.add(id));
@@ -84,4 +96,5 @@ export function useSavedPlaceDetails(ids: string[]) {
 export function resetSavedPlaceDetailsSession() {
   attempted.clear();
   failedThisSession.clear();
+  loadedThisSession.clear();
 }

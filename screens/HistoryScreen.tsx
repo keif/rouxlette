@@ -11,7 +11,7 @@ import { RootContext } from '../context/RootContext';
 import { setSelectedBusiness, showBusinessModal } from '../context/reducer';
 import Config from '../Config';
 import { logSafe } from '../utils/log';
-import { useSavedPlaceDetails } from '../hooks/useSavedPlaceDetails';
+import { useSavedPlaceDetails, getLoadedPlace } from '../hooks/useSavedPlaceDetails';
 import { needsDetails } from '../utils/savedPlaces';
 
 // History can hold up to HISTORY_MAX_ITEMS rows, and each reload is a billed
@@ -22,11 +22,18 @@ const AUTO_LOAD_LIMIT = 25;
 const HistoryScreen: React.FC = () => {
   const { sortedHistory, clearHistory } = useHistory();
   const { dispatch } = useContext(RootContext);
+  // Pick the most recent places first, then keep the ones still missing
+  // details. Filtering first would slide older places into the window as each
+  // batch loads, eventually reloading the whole history.
   const autoLoadIds = useMemo(() => {
-    const ids = sortedHistory
+    const recent = new Map<string, HistoryItem>();
+    for (const item of sortedHistory) {
+      if (recent.size >= AUTO_LOAD_LIMIT) break;
+      if (!recent.has(item.businessId)) recent.set(item.businessId, item);
+    }
+    return [...recent.values()]
       .filter(item => needsDetails(item, item.businessId))
       .map(item => item.businessId);
-    return [...new Set(ids)].slice(0, AUTO_LOAD_LIMIT);
   }, [sortedHistory]);
   const { failedIds, retry } = useSavedPlaceDetails(autoLoadIds);
   const isPending = (item: HistoryItem) => needsDetails(item, item.businessId);
@@ -60,6 +67,14 @@ const HistoryScreen: React.FC = () => {
     if (isPending(item)) {
       // Nothing to open yet; tapping (re)loads unless an auto-load is in flight.
       if (failedIds.has(item.businessId) || !autoLoadIds.includes(item.businessId)) retry(item.businessId);
+      return;
+    }
+    // A reloaded Google/Yelp place: open its real details (address, map
+    // coordinates) rather than the search context stored with the row.
+    const loaded = getLoadedPlace(item.businessId);
+    if (loaded) {
+      dispatch(setSelectedBusiness({ ...loaded, url: item.businessId.includes(':') ? '' : loaded.url } as any));
+      dispatch(showBusinessModal());
       return;
     }
     // Persisted history is untrusted — older/corrupt entries may store
