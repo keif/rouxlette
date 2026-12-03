@@ -243,32 +243,21 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                         }
                       >
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          color="#FFFFFF"
+                          size={24}
                           style={
-                            [
-                              {
-                                "color": "#FFFFFF",
-                                "fontSize": 24,
+                            {
+                              "textShadowColor": "#000000",
+                              "textShadowOffset": {
+                                "height": 0,
+                                "width": 0,
                               },
-                              {
-                                "textShadowColor": "#000000",
-                                "textShadowOffset": {
-                                  "height": 0,
-                                  "width": 0,
-                                },
-                                "textShadowRadius": 4,
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                              "textShadowRadius": 4,
+                            }
                           }
+                          testID="icon-block"
                         >
-                          
+                          block
                         </Text>
                       </View>
                       <View
@@ -315,32 +304,21 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                         }
                       >
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          color="#FFFFFF"
+                          size={24}
                           style={
-                            [
-                              {
-                                "color": "#FFFFFF",
-                                "fontSize": 24,
+                            {
+                              "textShadowColor": "#000000",
+                              "textShadowOffset": {
+                                "height": 0,
+                                "width": 0,
                               },
-                              {
-                                "textShadowColor": "#000000",
-                                "textShadowOffset": {
-                                  "height": 0,
-                                  "width": 0,
-                                },
-                                "textShadowRadius": 4,
-                              },
-                              {
-                                "fontFamily": "ionicons",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                              "textShadowRadius": 4,
+                            }
                           }
+                          testID="icon-heart-outline"
                         >
-                          
+                          heart-outline
                         </Text>
                       </View>
                     </View>
@@ -431,119 +409,59 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                         }
                       >
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          size={20}
                           style={
-                            [
-                              {
-                                "color": undefined,
-                                "fontSize": 20,
-                              },
-                              {
-                                "color": "#ffb300",
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                            {
+                              "color": "#ffb300",
+                            }
                           }
+                          testID="icon-star"
                         >
-                          
+                          star
                         </Text>
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          size={20}
                           style={
-                            [
-                              {
-                                "color": undefined,
-                                "fontSize": 20,
-                              },
-                              {
-                                "color": "#ffb300",
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                            {
+                              "color": "#ffb300",
+                            }
                           }
+                          testID="icon-star"
                         >
-                          
+                          star
                         </Text>
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          size={20}
                           style={
-                            [
-                              {
-                                "color": undefined,
-                                "fontSize": 20,
-                              },
-                              {
-                                "color": "#ffb300",
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                            {
+                              "color": "#ffb300",
+                            }
                           }
+                          testID="icon-star"
                         >
-                          
+                          star
                         </Text>
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          size={20}
                           style={
-                            [
-                              {
-                                "color": undefined,
-                                "fontSize": 20,
-                              },
-                              {
-                                "color": "#ffb300",
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                            {
+                              "color": "#ffb300",
+                            }
                           }
+                          testID="icon-star"
                         >
-                          
+                          star
                         </Text>
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          size={20}
                           style={
-                            [
-                              {
-                                "color": undefined,
-                                "fontSize": 20,
-                              },
-                              {
-                                "color": "#ffb300",
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                            {
+                              "color": "#ffb300",
+                            }
                           }
+                          testID="icon-star-half"
                         >
-                          
+                          star-half
                         </Text>
                       </View>
                       <Text
@@ -606,25 +524,11 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                     }
                   >
                     <Text
-                      allowFontScaling={false}
-                      selectable={false}
-                      style={
-                        [
-                          {
-                            "color": "#FFC24B",
-                            "fontSize": 28,
-                          },
-                          undefined,
-                          {
-                            "fontFamily": "material",
-                            "fontStyle": "normal",
-                            "fontWeight": "normal",
-                          },
-                          {},
-                        ]
-                      }
+                      color="#FFC24B"
+                      size={28}
+                      testID="icon-info"
                     >
-                      
+                      info
                     </Text>
                   </View>
                 </View>
@@ -749,119 +653,59 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                       }
                     >
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
+                        size={20}
                         style={
-                          [
-                            {
-                              "color": undefined,
-                              "fontSize": 20,
-                            },
-                            {
-                              "color": "#ffb300",
-                            },
-                            {
-                              "fontFamily": "material",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
+                          {
+                            "color": "#ffb300",
+                          }
                         }
+                        testID="icon-star"
                       >
-                        
+                        star
                       </Text>
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
+                        size={20}
                         style={
-                          [
-                            {
-                              "color": undefined,
-                              "fontSize": 20,
-                            },
-                            {
-                              "color": "#ffb300",
-                            },
-                            {
-                              "fontFamily": "material",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
+                          {
+                            "color": "#ffb300",
+                          }
                         }
+                        testID="icon-star"
                       >
-                        
+                        star
                       </Text>
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
+                        size={20}
                         style={
-                          [
-                            {
-                              "color": undefined,
-                              "fontSize": 20,
-                            },
-                            {
-                              "color": "#ffb300",
-                            },
-                            {
-                              "fontFamily": "material",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
+                          {
+                            "color": "#ffb300",
+                          }
                         }
+                        testID="icon-star"
                       >
-                        
+                        star
                       </Text>
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
+                        size={20}
                         style={
-                          [
-                            {
-                              "color": undefined,
-                              "fontSize": 20,
-                            },
-                            {
-                              "color": "#ffb300",
-                            },
-                            {
-                              "fontFamily": "material",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
+                          {
+                            "color": "#ffb300",
+                          }
                         }
+                        testID="icon-star"
                       >
-                        
+                        star
                       </Text>
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
+                        size={20}
                         style={
-                          [
-                            {
-                              "color": undefined,
-                              "fontSize": 20,
-                            },
-                            {
-                              "color": "#ffb300",
-                            },
-                            {
-                              "fontFamily": "material",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
+                          {
+                            "color": "#ffb300",
+                          }
                         }
+                        testID="icon-star-half"
                       >
-                        
+                        star-half
                       </Text>
                     </View>
                     <Text
@@ -898,25 +742,11 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                       }
                     >
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
-                        style={
-                          [
-                            {
-                              "color": "#FFC24B",
-                              "fontSize": 16,
-                            },
-                            undefined,
-                            {
-                              "fontFamily": "material",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
-                        }
+                        color="#FFC24B"
+                        size={16}
+                        testID="icon-location-on"
                       >
-                        
+                        location-on
                       </Text>
                        
                       123 Main St, Columbus, OH 43215
@@ -933,25 +763,11 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                       }
                     >
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
-                        style={
-                          [
-                            {
-                              "color": "#FFC24B",
-                              "fontSize": 16,
-                            },
-                            undefined,
-                            {
-                              "fontFamily": "material",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
-                        }
+                        color="#FFC24B"
+                        size={16}
+                        testID="icon-phone"
                       >
-                        
+                        phone
                       </Text>
                        
                       (555) 123-4567
@@ -973,25 +789,11 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                         }
                       >
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
-                          style={
-                            [
-                              {
-                                "color": "#FFC24B",
-                                "fontSize": 16,
-                              },
-                              undefined,
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
-                          }
+                          color="#FFC24B"
+                          size={16}
+                          testID="icon-category"
                         >
-                          
+                          category
                         </Text>
                         <Text
                           style={
@@ -1232,25 +1034,11 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                       }
                     >
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
-                        style={
-                          [
-                            {
-                              "color": "#FFC24B",
-                              "fontSize": 20,
-                            },
-                            undefined,
-                            {
-                              "fontFamily": "material",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
-                        }
+                        color="#FFC24B"
+                        size={20}
+                        testID="icon-map"
                       >
-                        
+                        map
                       </Text>
                       <Text
                         style={
@@ -1324,25 +1112,11 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                       }
                     >
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
-                        style={
-                          [
-                            {
-                              "color": "#c41200",
-                              "fontSize": 20,
-                            },
-                            undefined,
-                            {
-                              "fontFamily": "FontAwesome",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
-                        }
+                        color="#c41200"
+                        size={20}
+                        testID="icon-yelp"
                       >
-                        
+                        yelp
                       </Text>
                       <Text
                         style={
@@ -1416,25 +1190,11 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                       }
                     >
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
-                        style={
-                          [
-                            {
-                              "color": "#007AFF",
-                              "fontSize": 20,
-                            },
-                            undefined,
-                            {
-                              "fontFamily": "material",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
-                        }
+                        color="#007AFF"
+                        size={20}
+                        testID="icon-phone-in-talk"
                       >
-                        
+                        phone-in-talk
                       </Text>
                       <Text
                         style={
@@ -1493,25 +1253,11 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                       }
                     >
                       <Text
-                        allowFontScaling={false}
-                        selectable={false}
-                        style={
-                          [
-                            {
-                              "color": "#FFC24B",
-                              "fontSize": 28,
-                            },
-                            undefined,
-                            {
-                              "fontFamily": "material",
-                              "fontStyle": "normal",
-                              "fontWeight": "normal",
-                            },
-                            {},
-                          ]
-                        }
+                        color="#FFC24B"
+                        size={28}
+                        testID="icon-rotate-left"
                       >
-                        
+                        rotate-left
                       </Text>
                     </View>
                   </View>
@@ -1626,32 +1372,21 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                         }
                       >
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          color="#FFFFFF"
+                          size={24}
                           style={
-                            [
-                              {
-                                "color": "#FFFFFF",
-                                "fontSize": 24,
+                            {
+                              "textShadowColor": "#000000",
+                              "textShadowOffset": {
+                                "height": 0,
+                                "width": 0,
                               },
-                              {
-                                "textShadowColor": "#000000",
-                                "textShadowOffset": {
-                                  "height": 0,
-                                  "width": 0,
-                                },
-                                "textShadowRadius": 4,
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                              "textShadowRadius": 4,
+                            }
                           }
+                          testID="icon-block"
                         >
-                          
+                          block
                         </Text>
                       </View>
                       <View
@@ -1698,32 +1433,21 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                         }
                       >
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          color="#FFFFFF"
+                          size={24}
                           style={
-                            [
-                              {
-                                "color": "#FFFFFF",
-                                "fontSize": 24,
+                            {
+                              "textShadowColor": "#000000",
+                              "textShadowOffset": {
+                                "height": 0,
+                                "width": 0,
                               },
-                              {
-                                "textShadowColor": "#000000",
-                                "textShadowOffset": {
-                                  "height": 0,
-                                  "width": 0,
-                                },
-                                "textShadowRadius": 4,
-                              },
-                              {
-                                "fontFamily": "ionicons",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                              "textShadowRadius": 4,
+                            }
                           }
+                          testID="icon-heart-outline"
                         >
-                          
+                          heart-outline
                         </Text>
                       </View>
                     </View>
@@ -1814,119 +1538,59 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                         }
                       >
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          size={20}
                           style={
-                            [
-                              {
-                                "color": undefined,
-                                "fontSize": 20,
-                              },
-                              {
-                                "color": "#ffb300",
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                            {
+                              "color": "#ffb300",
+                            }
                           }
+                          testID="icon-star"
                         >
-                          
+                          star
                         </Text>
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          size={20}
                           style={
-                            [
-                              {
-                                "color": undefined,
-                                "fontSize": 20,
-                              },
-                              {
-                                "color": "#ffb300",
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                            {
+                              "color": "#ffb300",
+                            }
                           }
+                          testID="icon-star"
                         >
-                          
+                          star
                         </Text>
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          size={20}
                           style={
-                            [
-                              {
-                                "color": undefined,
-                                "fontSize": 20,
-                              },
-                              {
-                                "color": "#ffb300",
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                            {
+                              "color": "#ffb300",
+                            }
                           }
+                          testID="icon-star"
                         >
-                          
+                          star
                         </Text>
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          size={20}
                           style={
-                            [
-                              {
-                                "color": undefined,
-                                "fontSize": 20,
-                              },
-                              {
-                                "color": "#ffb300",
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                            {
+                              "color": "#ffb300",
+                            }
                           }
+                          testID="icon-star"
                         >
-                          
+                          star
                         </Text>
                         <Text
-                          allowFontScaling={false}
-                          selectable={false}
+                          size={20}
                           style={
-                            [
-                              {
-                                "color": undefined,
-                                "fontSize": 20,
-                              },
-                              {
-                                "color": "#ffb300",
-                              },
-                              {
-                                "fontFamily": "material",
-                                "fontStyle": "normal",
-                                "fontWeight": "normal",
-                              },
-                              {},
-                            ]
+                            {
+                              "color": "#ffb300",
+                            }
                           }
+                          testID="icon-star-half"
                         >
-                          
+                          star-half
                         </Text>
                       </View>
                       <Text
@@ -1989,25 +1653,11 @@ exports[`BusinessCardModal snapshots should match snapshot for QuickInfo view 1`
                     }
                   >
                     <Text
-                      allowFontScaling={false}
-                      selectable={false}
-                      style={
-                        [
-                          {
-                            "color": "#FFC24B",
-                            "fontSize": 28,
-                          },
-                          undefined,
-                          {
-                            "fontFamily": "material",
-                            "fontStyle": "normal",
-                            "fontWeight": "normal",
-                          },
-                          {},
-                        ]
-                      }
+                      color="#FFC24B"
+                      size={28}
+                      testID="icon-info"
                     >
-                      
+                      info
                     </Text>
                   </View>
                 </View>

@@ -85,13 +85,6 @@ jest.mock('../../components/filter/FiltersSheet', () => {
   };
 });
 
-// Render the header filter icon with a stable testID derived from its name so
-// the test can press it (the product button itself carries no testID).
-jest.mock('@expo/vector-icons', () => {
-  const { Text } = require('react-native');
-  const Icon = ({ name }: any) => <Text testID={`icon-${name}`}>{name}</Text>;
-  return { Ionicons: Icon, MaterialIcons: Icon, FontAwesome: Icon };
-});
 
 jest.mock('../../utils/filterBusinesses', () => ({
   countActiveFilters: jest.fn(() => 0),

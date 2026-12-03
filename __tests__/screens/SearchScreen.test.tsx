@@ -91,13 +91,6 @@ jest.mock('../../components/filter/FiltersSheet', () => {
   };
 });
 
-// Render icons with a stable testID derived from name so we can drive the
-// header controls (the product Pressables carry no testID of their own).
-jest.mock('@expo/vector-icons', () => {
-  const { Text } = require('react-native');
-  const Icon = ({ name }: any) => <Text testID={`icon-${name}`}>{name}</Text>;
-  return { Ionicons: Icon, MaterialIcons: Icon, FontAwesome: Icon };
-});
 
 jest.mock('../../utils/filterBusinesses', () => ({
   applyFilters: (results: any[]) => results,
