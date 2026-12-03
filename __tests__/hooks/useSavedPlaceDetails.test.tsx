@@ -123,4 +123,31 @@ describe('useSavedPlaceDetails', () => {
     resetSavedPlaceDetailsSession();
     expect(getLoadedPlace('google:abc')).toBeUndefined();
   });
+
+  it('refills a stub that reappears after loading, without a new request', async () => {
+    const first = renderHook(() => useSavedPlaceDetails(['google:abc']), { wrapper });
+    await waitFor(() => expect(filledIds()).toEqual(['google:abc']));
+    first.unmount();
+    dispatch.mockClear();
+    // e.g. another useHistory consumer re-hydrated the stripped stub from storage.
+    renderHook(() => useSavedPlaceDetails(['google:abc']), { wrapper });
+    await waitFor(() => expect(filledIds()).toEqual(['google:abc']));
+    expect(mockGoogleDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a failure on every mounted screen, not just the one that requested it', async () => {
+    let reject!: (e: Error) => void;
+    mockGoogleDetails.mockImplementationOnce(() => new Promise((_, r) => { reject = r; }));
+    const favorites = renderHook(() => useSavedPlaceDetails(['google:abc']), { wrapper });
+    const history = renderHook(() => useSavedPlaceDetails(['google:abc']), { wrapper });
+    await act(async () => reject(new Error('offline')));
+    await waitFor(() => expect(favorites.result.current.failedIds.has('google:abc')).toBe(true));
+    expect(history.result.current.failedIds.has('google:abc')).toBe(true);
+    expect(mockGoogleDetails).toHaveBeenCalledTimes(1);
+
+    // A retry from one screen clears the failure everywhere once it loads.
+    await act(async () => history.result.current.retry('google:abc'));
+    await waitFor(() => expect(favorites.result.current.failedIds.has('google:abc')).toBe(false));
+  });
 });
+

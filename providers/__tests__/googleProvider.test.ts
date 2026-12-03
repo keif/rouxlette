@@ -19,6 +19,13 @@ const place = (overrides: any = {}) => ({
   id: 'ChIJ123',
   displayName: { text: 'Pie Shop' },
   formattedAddress: '123 Main St, Columbus, OH 43215, USA',
+  addressComponents: [
+    { longText: '123', shortText: '123', types: ['street_number'] },
+    { longText: 'Columbus', shortText: 'Columbus', types: ['locality', 'political'] },
+    { longText: 'Ohio', shortText: 'OH', types: ['administrative_area_level_1', 'political'] },
+    { longText: '43215', shortText: '43215', types: ['postal_code'] },
+    { longText: 'United States', shortText: 'US', types: ['country', 'political'] },
+  ],
   location: { latitude: 40.001, longitude: -83 }, // ~111 m north
   types: ['pizza_restaurant', 'restaurant', 'food', 'point_of_interest', 'establishment'],
   primaryType: 'pizza_restaurant',
@@ -439,5 +446,44 @@ describe('getGooglePlaceDetails', () => {
     mockHasKey.mockReturnValue(false);
     await expect(getGooglePlaceDetails('x')).rejects.toThrow(/GOOGLE_API_KEY/);
     expect(mockGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('Google address components', () => {
+  beforeEach(() => {
+    mockPost.mockReset();
+    mockHasKey.mockReturnValue(true);
+  });
+
+  it('maps city, state, zip and country for saved-place search and map links', async () => {
+    mockPost.mockResolvedValue({ data: { places: [place()] } });
+    const [b] = await search();
+    expect(b.location).toEqual(expect.objectContaining({
+      address1: '123 Main St', city: 'Columbus', state: 'OH', zip_code: '43215', country: 'US',
+    }));
+  });
+
+  it('falls back to postal_town and tolerates missing or malformed components', async () => {
+    mockPost.mockResolvedValue({
+      data: {
+        places: [
+          place({ id: 'uk', addressComponents: [{ longText: 'Bath', types: ['postal_town'] }] }),
+          place({ id: 'none', addressComponents: undefined }),
+          place({ id: 'junk', addressComponents: [null, { types: 'locality' }, { longText: 5, types: ['locality'] }] }),
+        ],
+      },
+    });
+    const out = await search();
+    expect(out.map(b => b.location.city)).toEqual(['Bath', '', '']);
+  });
+
+  it('requests address components in both field masks', async () => {
+    mockPost.mockResolvedValue({ data: { places: [] } });
+    await search();
+    expect(mockPost.mock.calls[0][2].headers['X-Goog-FieldMask']).toContain('places.addressComponents');
+    mockGet.mockReset();
+    mockGet.mockResolvedValue({ data: place() });
+    await getGooglePlaceDetails('x');
+    expect(mockGet.mock.calls[0][1].headers['X-Goog-FieldMask'].split(',')).toContain('addressComponents');
   });
 });

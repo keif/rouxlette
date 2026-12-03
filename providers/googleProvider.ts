@@ -11,6 +11,7 @@ const FIELD_MASK = [
   'places.id',
   'places.displayName',
   'places.formattedAddress',
+  'places.addressComponents',
   'places.location',
   'places.types',
   'places.primaryType',
@@ -169,6 +170,14 @@ export function mapGoogleHours(current: any, regular?: any): HoursProps[] | unde
   return [{ hours_type: 'REGULAR', is_open_now: openNow, open }];
 }
 
+// Pull one address component by type (e.g. locality → city).
+function addressPart(components: any, type: string, short = false): string {
+  if (!Array.isArray(components)) return '';
+  const part = components.find((c: any) => Array.isArray(c?.types) && c.types.includes(type));
+  const text = short ? part?.shortText : part?.longText;
+  return typeof text === 'string' ? text : '';
+}
+
 // origin is omitted for saved-place reloads, where distance isn't shown.
 function toBusiness(place: any, origin?: { latitude: number; longitude: number }): BusinessProps | null {
   const name: string | undefined = place?.displayName?.text;
@@ -207,11 +216,13 @@ function toBusiness(place: any, origin?: { latitude: number; longitude: number }
       address1: address.split(',')[0]?.trim() ?? '',
       address2: null,
       address3: '',
-      city: '',
-      country: '',
+      // City powers saved-place search and the map link, so take it from the
+      // structured components (postal_town covers UK-style addresses).
+      city: addressPart(place.addressComponents, 'locality') || addressPart(place.addressComponents, 'postal_town'),
+      country: addressPart(place.addressComponents, 'country', true),
       display_address: address ? [address] : [],
-      state: '',
-      zip_code: '',
+      state: addressPart(place.addressComponents, 'administrative_area_level_1', true),
+      zip_code: addressPart(place.addressComponents, 'postal_code'),
     },
   };
 }
@@ -272,6 +283,7 @@ const DETAILS_FIELD_MASK = [
   'id',
   'displayName',
   'formattedAddress',
+  'addressComponents',
   'location',
   'types',
   'primaryType',

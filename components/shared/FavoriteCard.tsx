@@ -90,7 +90,8 @@ export const FavoriteCard: React.FC<FavoriteCardProps> = ({ favorite, onPress, i
 
   const handleMapsPress = () => {
     if (favorite.location?.address1) {
-      const address = favorite.location.address1;
+      // Street alone can resolve to the wrong town; include the city when known.
+      const address = [favorite.location.address1, favorite.location.city].filter(Boolean).join(', ');
       const encodedAddress = encodeURIComponent(address);
       
       if (Platform.OS === 'ios') {

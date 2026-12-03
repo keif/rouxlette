@@ -21,6 +21,8 @@ const failedThisSession = new Set<string>();
 // Reloaded details, in memory only, for screens that need more than the
 // fields copied into the saved entry (e.g. opening a history row).
 const loadedThisSession = new Map<string, BusinessProps>();
+const failureListeners = new Set<() => void>();
+const notifyFailures = () => failureListeners.forEach(listener => listener());
 
 export function getLoadedPlace(id: string): BusinessProps | undefined {
   return loadedThisSession.get(id);
@@ -41,7 +43,14 @@ export async function fetchPlaceDetails(id: string): Promise<BusinessProps | nul
  */
 export function useSavedPlaceDetails(ids: string[]) {
   const { dispatch } = useContext(RootContext);
-  const [failedIds, setFailedIds] = useState<Set<string>>(() => new Set(failedThisSession));
+  // Failures are session-wide (one request per id serves every screen), so
+  // every mounted consumer re-renders when the failed set changes.
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    const listener = () => setVersion(v => v + 1);
+    failureListeners.add(listener);
+    return () => { failureListeners.delete(listener); };
+  }, []);
 
   const load = useCallback(async (toLoad: string[]) => {
     // Reserve every id before the first await: each filled batch re-renders the
@@ -62,34 +71,31 @@ export function useSavedPlaceDetails(ids: string[]) {
       if (loaded.length) dispatch(fillSavedPlaces(loaded));
       loaded.forEach(b => failedThisSession.delete(b.id));
       failed.forEach(id => failedThisSession.add(id));
-      setFailedIds(prev => {
-        const next = new Set(prev);
-        loaded.forEach(b => next.delete(b.id));
-        failed.forEach(id => next.add(id));
-        return next;
-      });
+      notifyFailures();
       if (failed.length) logSafe('[useSavedPlaceDetails] Details failed to load', { count: failed.length });
     }
   }, [dispatch]);
 
   const key = ids.join('|');
   useEffect(() => {
-    const pending = [...new Set(ids)].filter(id => !attempted.has(id));
+    const unique = [...new Set(ids)];
+    // A stub can come back after its details loaded (another useHistory/useFavorites
+    // consumer re-hydrates from storage). Refill those from memory, no request.
+    const cached = unique.map(id => loadedThisSession.get(id)).filter((b): b is BusinessProps => !!b);
+    if (cached.length) dispatch(fillSavedPlaces(cached));
+    const pending = unique.filter(id => !attempted.has(id));
     if (pending.length) load(pending);
     // `key` captures the id list; `ids` itself is a fresh array every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, load]);
+  }, [key, load, dispatch]);
 
   const retry = useCallback((id: string) => {
-    setFailedIds(prev => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
+    failedThisSession.delete(id);
+    notifyFailures();
     load([id]);
   }, [load]);
 
-  return { failedIds, retry };
+  return { failedIds: new Set(failedThisSession), retry };
 }
 
 /** Test-only: forget which ids were requested this session. */
