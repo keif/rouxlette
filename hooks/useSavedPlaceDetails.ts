@@ -21,6 +21,8 @@ const failedThisSession = new Set<string>();
 // Reloaded details, in memory only, for screens that need more than the
 // fields copied into the saved entry (e.g. opening a history row).
 const loadedThisSession = new Map<string, BusinessProps>();
+// Requests currently running, so a repeated tap can't fire a second billed call.
+const inFlight = new Set<string>();
 const failureListeners = new Set<() => void>();
 const notifyFailures = () => failureListeners.forEach(listener => listener());
 
@@ -52,15 +54,17 @@ export function useSavedPlaceDetails(ids: string[]) {
     return () => { failureListeners.delete(listener); };
   }, []);
 
-  const load = useCallback(async (toLoad: string[]) => {
+  const load = useCallback(async (requested: string[]) => {
+    const toLoad = requested.filter(id => !inFlight.has(id));
     // Reserve every id before the first await: each filled batch re-renders the
     // screen, and the effect must not start a second load for ids still queued.
     // ponytail: concurrency is per load() call; overlapping loads (a retry during
     // a long initial load) can exceed BATCH_SIZE briefly. Add a shared queue if that matters.
-    toLoad.forEach(id => attempted.add(id));
+    toLoad.forEach(id => { attempted.add(id); inFlight.add(id); });
     for (let i = 0; i < toLoad.length; i += BATCH_SIZE) {
       const batch = toLoad.slice(i, i + BATCH_SIZE);
       const settled = await Promise.allSettled(batch.map(fetchPlaceDetails));
+      batch.forEach(id => inFlight.delete(id));
       const loaded: BusinessProps[] = [];
       const failed: string[] = [];
       settled.forEach((r, j) => {
@@ -101,6 +105,7 @@ export function useSavedPlaceDetails(ids: string[]) {
 /** Test-only: forget which ids were requested this session. */
 export function resetSavedPlaceDetailsSession() {
   attempted.clear();
+  inFlight.clear();
   failedThisSession.clear();
   loadedThisSession.clear();
 }

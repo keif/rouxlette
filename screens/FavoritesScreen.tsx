@@ -8,6 +8,7 @@ import { supperClub } from '../theme/supperClub';
 import { useFavorites } from '../hooks/useFavorites';
 import { useSavedPlaceDetails } from '../hooks/useSavedPlaceDetails';
 import { needsDetails } from '../utils/savedPlaces';
+import ProviderAttribution from '../components/shared/ProviderAttribution';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { FavoriteItem } from '../types/favorites';
 import Config from '../Config';
@@ -115,6 +116,7 @@ const FavoritesScreen: React.FC = () => {
         {filteredFavorites.length > 0 ? (
           <FlatList
             data={filteredFavorites}
+            ListFooterComponent={<ProviderAttribution businesses={filteredFavorites} />}
             renderItem={renderFavoriteItem}
             keyExtractor={(item) => item.id}
             style={styles.list}

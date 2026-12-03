@@ -119,4 +119,12 @@ describe('FillSavedPlaces reducer', () => {
     expect(reducer(state, fillSavedPlaces([business('google:1', 'Other')]))).toBe(state);
     expect(reducer(state, fillSavedPlaces([null as any, { name: 'no id' } as any]))).toBe(state);
   });
+
+describe('untrusted stored rows', () => {
+  it('drops null and non-object rows instead of throwing', () => {
+    const good = { id: 'h1', businessId: 'google:1', name: 'X', selectedAt: 1, source: 'spin' as const };
+    expect(toStorableHistory([null, 'junk', 42, good] as any)).toEqual([{ ...good, name: '' }]);
+    expect(toStorableSavedItems([undefined, full('osm:node/1')] as any)).toEqual([full('osm:node/1')]);
+  });
+});
 });

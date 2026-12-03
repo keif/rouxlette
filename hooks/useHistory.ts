@@ -107,10 +107,11 @@ export function useHistory() {
       count: state.history.length,
     });
 
-    prevSerializedRef.current = snapshot;
-
-    // Debounce to avoid rapid loops
+    // Debounce to avoid rapid loops. The snapshot is recorded only once the
+    // timer fires: if a name-only update (details reloading) cancels this timer,
+    // the stripped snapshot is unchanged and the next run must reschedule it.
     const timeoutId = setTimeout(async () => {
+      prevSerializedRef.current = snapshot;
       try {
         await storage.setItem(STORAGE_KEYS.HISTORY, storable);
         logSafe('[useHistory] Persisted history', { count: state.history.length });

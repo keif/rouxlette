@@ -149,5 +149,21 @@ describe('useSavedPlaceDetails', () => {
     await act(async () => history.result.current.retry('google:abc'));
     await waitFor(() => expect(favorites.result.current.failedIds.has('google:abc')).toBe(false));
   });
-});
 
+  it('ignores repeated taps while a request is still running', async () => {
+    let resolve!: (b: any) => void;
+    mockYelpDetails.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
+    const { result } = renderHook(() => useSavedPlaceDetails([]), { wrapper });
+    await act(async () => {
+      result.current.retry('yelp-old');
+      result.current.retry('yelp-old');
+      result.current.retry('yelp-old');
+    });
+    expect(mockYelpDetails).toHaveBeenCalledTimes(1);
+    await act(async () => resolve({ id: 'yelp-old', name: 'Old' }));
+    await waitFor(() => expect(filledIds()).toEqual(['yelp-old']));
+    // Once settled, a new tap may request again.
+    await act(async () => result.current.retry('yelp-old'));
+    expect(mockYelpDetails).toHaveBeenCalledTimes(2);
+  });
+});

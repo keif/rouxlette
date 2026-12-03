@@ -1,9 +1,11 @@
 import React from 'react';
 import { Text, StyleSheet } from 'react-native';
-import { BusinessProps } from '../../hooks/useResults';
 import { supperClub } from '../../theme/supperClub';
 
-const hasPrefix = (businesses: BusinessProps[], prefix: string) =>
+// Only ids are read, so saved entries (favorites, history) can pass { id } too.
+type Attributable = { id?: string | null };
+
+const hasPrefix = (businesses: Attributable[], prefix: string) =>
   businesses.some(b => typeof b.id === 'string' && b.id.startsWith(prefix));
 
 /**
@@ -12,7 +14,7 @@ const hasPrefix = (businesses: BusinessProps[], prefix: string) =>
  * - `google:` → Places policy: "Google Maps" when results show without a Google map
  * For all-Yelp result sets this renders nothing, preserving the existing look.
  */
-export const ProviderAttribution: React.FC<{ businesses: BusinessProps[] }> = ({ businesses }) => {
+export const ProviderAttribution: React.FC<{ businesses: Attributable[] }> = ({ businesses }) => {
   const hasGoogle = hasPrefix(businesses, 'google:');
   const hasOsm = hasPrefix(businesses, 'osm:');
   if (!hasGoogle && !hasOsm) return null;

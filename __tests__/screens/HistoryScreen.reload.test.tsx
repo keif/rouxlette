@@ -66,4 +66,11 @@ describe('HistoryScreen reload window', () => {
     expect(selected.coordinates).toEqual({ latitude: 40, longitude: -83 });
     expect(selected.url).toBe('');
   });
+
+  it('shows Google attribution when the history includes Google places', () => {
+    mockHistory = [row(0, 'google:abc', 'Pie Shop')];
+    expect(renderScreen().getByText('Google Maps')).toBeTruthy();
+    mockHistory = [row(0, 'yelp-1', 'Yelp Spot')];
+    expect(renderScreen().queryByText('Google Maps')).toBeNull();
+  });
 });

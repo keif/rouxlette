@@ -185,6 +185,28 @@ describe('useHistory', () => {
       expect(mockStorage.setItem).toHaveBeenCalledWith('storage:history:v1', [{ ...mockHistoryItem, name: '' }]);
     });
 
+    it('keeps a pending write when details fill in during the debounce', async () => {
+      const wrapper = createWrapper();
+      const { rerender } = renderHook(() => useHistory(), { wrapper });
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      mockStorage.setItem.mockClear();
+
+      mockState.history = [{ ...mockHistoryItem, name: '' }];
+      rerender({});
+      // A reload fills the name before the 50 ms debounce fires; the stripped
+      // form is identical, but the first write must still happen.
+      mockState.history = [{ ...mockHistoryItem, name: 'Filled In' }];
+      rerender({});
+
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      });
+      expect(mockStorage.setItem).toHaveBeenCalledTimes(1);
+      expect(mockStorage.setItem).toHaveBeenCalledWith('storage:history:v1', [{ ...mockHistoryItem, name: '' }]);
+    });
+
     it('should not persist when history has not changed', async () => {
       // Start with history in initial state (already in the stored ID-only form)
       mockState.history = [{ ...mockHistoryItem, name: '' }];

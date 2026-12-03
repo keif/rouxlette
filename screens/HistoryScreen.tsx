@@ -13,6 +13,7 @@ import Config from '../Config';
 import { logSafe } from '../utils/log';
 import { useSavedPlaceDetails, getLoadedPlace } from '../hooks/useSavedPlaceDetails';
 import { needsDetails } from '../utils/savedPlaces';
+import ProviderAttribution from '../components/shared/ProviderAttribution';
 
 // History can hold up to HISTORY_MAX_ITEMS rows, and each reload is a billed
 // provider request, so only the most recent places reload automatically; older
@@ -297,6 +298,7 @@ const HistoryScreen: React.FC = () => {
         {sortedHistory.length > 0 ? (
           <FlatList
             data={sortedHistory}
+            ListFooterComponent={<ProviderAttribution businesses={sortedHistory.map(item => ({ id: item.businessId }))} />}
             renderItem={renderHistoryItem}
             keyExtractor={(item) => item.id}
             style={styles.list}

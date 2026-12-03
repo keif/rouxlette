@@ -8,6 +8,7 @@ import { supperClub } from '../theme/supperClub';
 import { useBlocked } from '../hooks/useBlocked';
 import { useSavedPlaceDetails } from '../hooks/useSavedPlaceDetails';
 import { needsDetails } from '../utils/savedPlaces';
+import ProviderAttribution from '../components/shared/ProviderAttribution';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { FavoriteItem } from '../types/favorites';
 import Config from '../Config';
@@ -115,6 +116,7 @@ const BlockedScreen: React.FC = () => {
         {filteredBlocked.length > 0 ? (
           <FlatList
             data={filteredBlocked}
+            ListFooterComponent={<ProviderAttribution businesses={filteredBlocked} />}
             renderItem={renderBlockedItem}
             keyExtractor={(item) => item.id}
             style={styles.list}

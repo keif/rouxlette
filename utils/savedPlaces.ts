@@ -40,8 +40,13 @@ export function businessToSavedItem(business: BusinessProps, addedAt = Date.now(
   };
 }
 
+// Stored lists are untrusted: drop null/non-object rows here (the reducer's
+// sanitizers would too) rather than throwing and losing the whole list.
+const rows = <T>(items: T[]): T[] =>
+  (Array.isArray(items) ? items : []).filter(item => item !== null && typeof item === 'object');
+
 export function toStorableSavedItems(items: FavoriteItem[]): FavoriteItem[] {
-  return (Array.isArray(items) ? items : []).map(item =>
+  return rows(items).map(item =>
     canStoreContent(item.id) ? item : { id: item.id, name: '', categories: [], addedAt: item.addedAt },
   );
 }
@@ -49,7 +54,7 @@ export function toStorableSavedItems(items: FavoriteItem[]): FavoriteItem[] {
 // History context (search term, typed location, the user's own coords and
 // filters) is the user's data, not provider content, so it is kept.
 export function toStorableHistory(items: HistoryItem[]): HistoryItem[] {
-  return (Array.isArray(items) ? items : []).map(item =>
+  return rows(items).map(item =>
     canStoreContent(item.businessId) ? item : { ...item, name: '' },
   );
 }
