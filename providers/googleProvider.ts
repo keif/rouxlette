@@ -2,6 +2,7 @@ import googlePlaces, { hasGooglePlacesKey } from '../api/googlePlaces';
 import { BusinessProps, HoursProps, OpenProps } from '../hooks/useResults';
 import { haversineKm } from '../hooks/geoUtils';
 import { ProviderSearchParams, RestaurantProvider } from './types';
+import { COMMON_CUISINES, FOOD_CATEGORIES } from '../constants/foodCategories';
 
 // Billing is per request and tiered by the fields requested, so ask only for
 // what maps onto BusinessProps. rating/priceLevel/currentOpeningHours put this
@@ -53,76 +54,102 @@ const GENERIC_TYPES = new Set([
   'shipping_service',
 ]);
 
-// Google cuisine types → the canonical (Yelp-style) alias space used by
-// COMMON_CUISINES (the Dealbreaker chips) and FOOD_CATEGORIES, same target as
+// Google cuisine types → the Yelp category aliases that Yelp results carry and
+// the Dealbreaker chips (COMMON_CUISINES) match on, same target as
 // osmCuisineMap. applyFilters matches aliases exactly, so a type that lands on
-// the wrong alias silently slips past a dealbreaker. Where the two lists disagree
-// (fast food is `hotdogs` in COMMON_CUISINES but `fastfood` in FOOD_CATEGORIES;
-// Indian is `indpak` vs `indian`) emit both. Anything not listed falls back to
-// the type with a `_restaurant` suffix stripped (chinese, thai, sushi, ...).
-const TYPE_TO_ALIAS: Record<string, string[]> = {
-  fast_food_restaurant: ['hotdogs', 'fastfood'],
-  hot_dog_restaurant: ['hotdogs'],
-  hot_dog_stand: ['hotdogs'],
-  hamburger_restaurant: ['burgers'],
-  indian_restaurant: ['indpak', 'indian'],
-  american_restaurant: ['tradamerican'],
-  buffet_restaurant: ['buffets'],
-  steak_house: ['steakhouses'],
-  barbecue_restaurant: ['bbq'],
-  middle_eastern_restaurant: ['mideastern'],
-  asian_restaurant: ['asian'],
-  latin_american_restaurant: ['latin'],
-  soul_food_restaurant: ['soulfood'],
-  chicken_wings_restaurant: ['chicken_wings'],
-  taco_restaurant: ['tacos'],
-  breakfast_restaurant: ['breakfast_brunch'],
-  brunch_restaurant: ['breakfast_brunch'],
-  sandwich_shop: ['sandwiches'],
-  deli: ['delis'],
-  diner: ['diners'],
-  dessert_restaurant: ['desserts'],
-  dessert_shop: ['desserts'],
-  ice_cream_shop: ['icecream'],
-  juice_shop: ['juicebars'],
-  coffee_shop: ['coffee'],
-  tea_house: ['coffee'],
-  cafe: ['cafes'],
-  bar: ['bars'],
-  wine_bar: ['wine_bars'],
-  bakery: ['bakeries'],
+// the wrong alias silently slips past a dealbreaker. One alias per type, the
+// same one a Yelp result would have (fast food is Yelp's `hotdogs`, Indian is
+// `indpak`), so Google and Yelp results filter identically. Anything not listed
+// falls back to the type with a `_restaurant` suffix stripped (chinese, thai, ...).
+const TYPE_TO_ALIAS: Record<string, string> = {
+  fast_food_restaurant: 'hotdogs',
+  hot_dog_restaurant: 'hotdogs',
+  hot_dog_stand: 'hotdogs',
+  hamburger_restaurant: 'burgers',
+  indian_restaurant: 'indpak',
+  american_restaurant: 'tradamerican',
+  buffet_restaurant: 'buffets',
+  steak_house: 'steakhouses',
+  barbecue_restaurant: 'bbq',
+  middle_eastern_restaurant: 'mideastern',
+  asian_restaurant: 'asian',
+  latin_american_restaurant: 'latin',
+  soul_food_restaurant: 'soulfood',
+  chicken_wings_restaurant: 'chicken_wings',
+  taco_restaurant: 'tacos',
+  breakfast_restaurant: 'breakfast_brunch',
+  brunch_restaurant: 'breakfast_brunch',
+  sandwich_shop: 'sandwiches',
+  deli: 'delis',
+  diner: 'diners',
+  dessert_restaurant: 'desserts',
+  dessert_shop: 'desserts',
+  ice_cream_shop: 'icecream',
+  juice_shop: 'juicebars',
+  coffee_shop: 'coffee',
+  tea_house: 'coffee',
+  cafe: 'cafes',
+  bar: 'bars',
+  wine_bar: 'wine_bars',
+  bakery: 'bakeries',
 };
 
 // Own-property lookup: a type string like "constructor" must not hit Object.prototype.
-const aliasesFor = (t: string): string[] | undefined =>
+const aliasFor = (t: string): string | undefined =>
   Object.prototype.hasOwnProperty.call(TYPE_TO_ALIAS, t) ? TYPE_TO_ALIAS[t] : undefined;
+
+const toAlias = (t: string) => aliasFor(t) ?? t.replace(/_restaurant$/, '');
 
 export function mapGoogleTypesToAliases(types: string[] | undefined): string[] {
   if (!Array.isArray(types)) return [];
-  const aliases = types
-    .filter(t => typeof t === 'string' && !GENERIC_TYPES.has(t))
-    .flatMap(t => aliasesFor(t) ?? [t.replace(/_restaurant$/, '')]);
+  const aliases = types.filter(t => typeof t === 'string' && !GENERIC_TYPES.has(t)).map(toAlias);
   return [...new Set(aliases)];
 }
 
-// Food & drink types beyond `restaurant`/`food`/`*_restaurant` and the alias map.
+// Display titles for aliases: the chip label users already know, then the
+// FOOD_CATEGORIES title. Unknown aliases fall back to a humanized Google type.
+const ALIAS_TITLE = new Map<string, string>([
+  ...FOOD_CATEGORIES.map(c => [c.alias, c.title] as [string, string]),
+  ...COMMON_CUISINES.map(c => [c.alias, c.label] as [string, string]),
+]);
+
+const humanize = (alias: string) => {
+  const words = alias.replace(/_/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : words;
+};
+
+export function aliasTitle(alias: string): string {
+  return ALIAS_TITLE.get(alias) ?? humanize(alias);
+}
+
+// Food & drink types beyond `restaurant`/`*_restaurant` and the alias map.
 const OTHER_FOOD_TYPES = new Set([
   'meal_takeaway', 'meal_delivery', 'food_court', 'cafeteria', 'pub', 'bar_and_grill',
   'bagel_shop', 'donut_shop', 'acai_shop', 'cat_cafe', 'dog_cafe', 'confectionery',
+]);
+
+// Retail places Google also tags `food` (and sometimes `deli`/`bakery` for an
+// in-store counter). A place whose primary type is one of these is a store.
+const RETAIL_PRIMARY_TYPES = new Set([
+  'grocery_store', 'supermarket', 'convenience_store', 'gas_station', 'liquor_store',
+  'food_store', 'market', 'department_store', 'discount_store', 'warehouse_store',
+  'drugstore', 'pharmacy', 'store',
 ]);
 
 /**
  * `includedType: 'restaurant'` only biases Text Search; without
  * strictTypeFiltering Google still returns non-food places (e.g. an address-like
  * term matching a store). Strict filtering would also drop food places Google
- * doesn't tag `restaurant` (coffee shops, bakeries), so filter client-side on
- * any food type instead.
+ * doesn't tag `restaurant` (coffee shops, bakeries), so filter client-side.
+ * The bare `food` tag is not enough: Google puts it on supermarkets and
+ * convenience stores too.
  */
-export function isFoodPlace(types: string[] | undefined): boolean {
+export function isFoodPlace(types: string[] | undefined, primaryType?: string): boolean {
   if (!Array.isArray(types)) return false;
+  if (typeof primaryType === 'string' && RETAIL_PRIMARY_TYPES.has(primaryType)) return false;
   return types.some(t =>
     typeof t === 'string' &&
-    (t === 'restaurant' || t === 'food' || t.endsWith('_restaurant') || aliasesFor(t) !== undefined || OTHER_FOOD_TYPES.has(t)),
+    (t === 'restaurant' || t.endsWith('_restaurant') || aliasFor(t) !== undefined || OTHER_FOOD_TYPES.has(t)),
   );
 }
 
@@ -186,7 +213,7 @@ function toBusiness(place: any, origin?: { latitude: number; longitude: number }
   if (!place?.id || !name || typeof lat !== 'number' || typeof lon !== 'number') return null;
 
   const aliases = mapGoogleTypesToAliases(place.types);
-  const primaryAliases = place.primaryType ? mapGoogleTypesToAliases([place.primaryType]) : [];
+  const primaryAlias = place.primaryType ? mapGoogleTypesToAliases([place.primaryType])[0] : undefined;
   const primaryTitle: string | undefined = place.primaryTypeDisplayName?.text;
   const address: string = place.formattedAddress ?? '';
 
@@ -197,7 +224,7 @@ function toBusiness(place: any, origin?: { latitude: number; longitude: number }
     alias: '',
     name,
     coordinates: { latitude: lat, longitude: lon },
-    categories: aliases.map(a => ({ alias: a, title: primaryAliases.includes(a) && primaryTitle ? primaryTitle : a })),
+    categories: aliases.map(a => ({ alias: a, title: a === primaryAlias && primaryTitle ? primaryTitle : aliasTitle(a) })),
     rating: typeof place.rating === 'number' ? place.rating : 0,
     review_count: typeof place.userRatingCount === 'number' ? place.userRatingCount : 0,
     price: PRICE_LEVEL[place.priceLevel] ?? '',
@@ -270,7 +297,7 @@ export const googleProvider: RestaurantProvider = {
     const businesses: BusinessProps[] = [];
     for (const place of places) {
       const business = toBusiness(place, coordinates);
-      if (business && isFoodPlace(place.types) && business.distance <= radius) businesses.push(business);
+      if (business && isFoodPlace(place.types, place.primaryType) && business.distance <= radius) businesses.push(business);
     }
     return businesses;
   },

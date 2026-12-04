@@ -1,4 +1,4 @@
-import { googleProvider, mapGoogleHours, mapGoogleTypesToAliases, isFoodPlace, getGooglePlaceDetails } from '../googleProvider';
+import { googleProvider, mapGoogleHours, mapGoogleTypesToAliases, isFoodPlace, getGooglePlaceDetails, aliasTitle } from '../googleProvider';
 import { computeVisibleResults } from '../../context/reducer';
 import { initialFilters } from '../../context/state';
 import { COMMON_CUISINES } from '../../constants/foodCategories';
@@ -226,7 +226,7 @@ describe('mapGoogleTypesToAliases', () => {
         'thai_restaurant',
         'bar',
       ]),
-    ).toEqual(['burgers', 'indpak', 'indian', 'tradamerican', 'coffee', 'cafes', 'thai', 'bars']);
+    ).toEqual(['burgers', 'indpak', 'tradamerican', 'coffee', 'cafes', 'thai', 'bars']);
   });
 
   it('drops service/fulfilment tags seen in live responses', () => {
@@ -362,7 +362,8 @@ describe('food-type filtering (includedType is only a bias)', () => {
   it('recognizes food types without relying on the restaurant tag', () => {
     expect(isFoodPlace(['steak_house'])).toBe(true);
     expect(isFoodPlace(['ice_cream_shop'])).toBe(true);
-    expect(isFoodPlace(['food'])).toBe(true);
+    // Bare `food` is on supermarkets too, so it isn't enough on its own.
+    expect(isFoodPlace(['food', 'point_of_interest'])).toBe(false);
     expect(isFoodPlace(['gas_station', 'convenience_store'])).toBe(false);
     expect(isFoodPlace([])).toBe(false);
     expect(isFoodPlace(undefined)).toBe(false);
@@ -487,3 +488,68 @@ describe('Google address components', () => {
     expect(mockGet.mock.calls[0][1].headers['X-Goog-FieldMask'].split(',')).toContain('addressComponents');
   });
 });
+
+describe('retail places Google tags as food', () => {
+  beforeEach(() => {
+    mockPost.mockReset();
+    mockHasKey.mockReturnValue(true);
+  });
+
+  it('drops supermarkets, convenience stores and gas stations, even with a deli or bakery tag', async () => {
+    mockPost.mockResolvedValue({
+      data: {
+        places: [
+          place({ id: 'kroger', primaryType: 'supermarket', types: ['supermarket', 'grocery_store', 'food_store', 'food', 'store', 'deli', 'bakery'] }),
+          place({ id: 'quickmart', primaryType: 'convenience_store', types: ['convenience_store', 'food', 'store'] }),
+          place({ id: 'shell', primaryType: 'gas_station', types: ['gas_station', 'convenience_store', 'food'] }),
+          place({ id: 'pizza' }),
+        ],
+      },
+    });
+    const out = await search();
+    expect(out.map(b => b.id)).toEqual(['google:pizza']);
+  });
+
+  it('keeps a restaurant whose primary type is a food type even if it also lists store', () => {
+    expect(isFoodPlace(['bakery', 'store', 'food'], 'bakery')).toBe(true);
+    expect(isFoodPlace(['restaurant', 'store'], undefined)).toBe(true);
+  });
+});
+
+describe('cuisine titles', () => {
+  beforeEach(() => {
+    mockPost.mockReset();
+    mockHasKey.mockReturnValue(true);
+  });
+
+  it('labels each alias once, with chip/category names instead of raw aliases', async () => {
+    mockPost.mockResolvedValue({
+      data: {
+        places: [
+          place({
+            primaryType: 'hamburger_restaurant',
+            primaryTypeDisplayName: { text: 'Hamburger restaurant' },
+            types: ['hamburger_restaurant', 'fast_food_restaurant', 'indian_restaurant', 'sports_bar', 'restaurant', 'food'],
+          }),
+        ],
+      },
+    });
+    const [b] = await search();
+    expect(b.categories).toEqual([
+      { alias: 'burgers', title: 'Hamburger restaurant' },
+      { alias: 'hotdogs', title: 'Fast Food' },
+      { alias: 'indpak', title: 'Indian' },
+      { alias: 'sports_bar', title: 'Sports bar' },
+    ]);
+    const titles = b.categories.map(c => c.title);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it('humanizes unknown aliases and tolerates empty input', () => {
+    expect(aliasTitle('pizza')).toBe('Pizza');
+    expect(aliasTitle('steakhouses')).toBe('Steakhouses');
+    expect(aliasTitle('korean_bbq')).toBe('Korean bbq');
+    expect(aliasTitle('')).toBe('');
+  });
+});
+

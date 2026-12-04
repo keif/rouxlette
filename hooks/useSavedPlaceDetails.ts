@@ -35,7 +35,7 @@ export function rememberPlace(business: BusinessProps) {
   if (business?.id) loadedThisSession.set(business.id, business);
 }
 
-export async function fetchPlaceDetails(id: string): Promise<BusinessProps | null> {
+async function fetchPlaceDetails(id: string): Promise<BusinessProps | null> {
   if (id.startsWith(GOOGLE_PREFIX)) return getGooglePlaceDetails(id.slice(GOOGLE_PREFIX.length));
   // Bare ids are Yelp. Other prefixes (osm:) keep their stored content.
   if (!id.includes(':')) return (await getBusinessDetails(id)) ?? null;
