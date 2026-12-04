@@ -162,8 +162,20 @@ describe('useSavedPlaceDetails', () => {
     expect(mockYelpDetails).toHaveBeenCalledTimes(1);
     await act(async () => resolve({ id: 'yelp-old', name: 'Old' }));
     await waitFor(() => expect(filledIds()).toEqual(['yelp-old']));
-    // Once settled, a new tap may request again.
+    // Once loaded, a new tap refills from memory instead of paying again.
+    dispatch.mockClear();
     await act(async () => result.current.retry('yelp-old'));
+    expect(mockYelpDetails).toHaveBeenCalledTimes(1);
+    expect(filledIds()).toEqual(['yelp-old']);
+  });
+
+  it('requests again on a tap after a failure', async () => {
+    mockYelpDetails.mockRejectedValueOnce(new Error('offline'));
+    const { result } = renderHook(() => useSavedPlaceDetails([]), { wrapper });
+    await act(async () => result.current.retry('yelp-old'));
+    await waitFor(() => expect(result.current.failedIds.has('yelp-old')).toBe(true));
+    await act(async () => result.current.retry('yelp-old'));
+    await waitFor(() => expect(filledIds()).toEqual(['yelp-old']));
     expect(mockYelpDetails).toHaveBeenCalledTimes(2);
   });
 

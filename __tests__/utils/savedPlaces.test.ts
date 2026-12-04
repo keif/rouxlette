@@ -126,5 +126,12 @@ describe('untrusted stored rows', () => {
     expect(toStorableHistory([null, 'junk', 42, good] as any)).toEqual([{ ...good, name: '' }]);
     expect(toStorableSavedItems([undefined, full('osm:node/1')] as any)).toEqual([full('osm:node/1')]);
   });
+
+  it('drops rows with a missing, empty or non-string id', () => {
+    const bad = [{ name: 'x' }, { id: '' }, { id: 42 }, { id: null }];
+    expect(toStorableSavedItems([...bad, full('yelp-1')] as any).map(i => i.id)).toEqual(['yelp-1']);
+    const h = (businessId: any) => ({ id: 'h', businessId, name: 'X', selectedAt: 1, source: 'spin' });
+    expect(toStorableHistory([h(undefined), h(7), h(''), h('osm:node/1')] as any).map(i => i.businessId)).toEqual(['osm:node/1']);
+  });
 });
 });

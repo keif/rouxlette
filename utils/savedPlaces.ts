@@ -45,8 +45,10 @@ export function businessToSavedItem(business: BusinessProps, addedAt = Date.now(
 const rows = <T>(items: T[]): T[] =>
   (Array.isArray(items) ? items : []).filter(item => item !== null && typeof item === 'object');
 
+const hasId = (id: unknown): id is string => typeof id === 'string' && id.length > 0;
+
 export function toStorableSavedItems(items: FavoriteItem[]): FavoriteItem[] {
-  return rows(items).map(item =>
+  return rows(items).filter(item => hasId(item.id)).map(item =>
     canStoreContent(item.id) ? item : { id: item.id, name: '', categories: [], addedAt: item.addedAt },
   );
 }
@@ -54,7 +56,7 @@ export function toStorableSavedItems(items: FavoriteItem[]): FavoriteItem[] {
 // History context (search term, typed location, the user's own coords and
 // filters) is the user's data, not provider content, so it is kept.
 export function toStorableHistory(items: HistoryItem[]): HistoryItem[] {
-  return rows(items).map(item =>
+  return rows(items).filter(item => hasId(item.businessId)).map(item =>
     canStoreContent(item.businessId) ? item : { ...item, name: '' },
   );
 }

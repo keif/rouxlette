@@ -99,10 +99,16 @@ export function useSavedPlaceDetails(ids: string[]) {
   }, [key, load, dispatch]);
 
   const retry = useCallback((id: string) => {
+    // Already loaded this session (the stub came back from a re-hydrate): refill, no request.
+    const cached = loadedThisSession.get(id);
+    if (cached) {
+      dispatch(fillSavedPlaces([cached]));
+      return;
+    }
     failedThisSession.delete(id);
     notifyFailures();
     load([id]);
-  }, [load]);
+  }, [load, dispatch]);
 
   return { failedIds: new Set(failedThisSession), retry };
 }
