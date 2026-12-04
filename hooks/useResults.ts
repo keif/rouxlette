@@ -342,8 +342,10 @@ export default function useResults() {
 		}
 	}, [resultsPersistence]);
 
-	// Clean up old cache entries periodically (optional)
+	// Expire cached search results: once at startup, then hourly. Yelp content
+	// may be cached for at most 24 hours.
 	useEffect(() => {
+		resultsPersistence.clearOldCache(24);
 		const cleanupInterval = setInterval(() => {
 			resultsPersistence.clearOldCache(24); // Clear entries older than 24 hours
 		}, 60 * 60 * 1000); // Run every hour
