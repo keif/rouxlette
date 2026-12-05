@@ -1,6 +1,11 @@
 import { BusinessProps } from '../hooks/useResults';
 import { Filters } from '../context/state';
 
+// Every result is already a food place, so including these broad options means
+// "anything". Providers tag places with cuisines (pizza, thai), rarely with the
+// broad alias itself, so an exact match would hide nearly every result.
+const BROAD_CATEGORY_IDS = new Set(['restaurants', 'food']);
+
 /**
  * Applies client-side filtering to a list of Yelp businesses
  * @param businesses Array of Yelp business objects from API
@@ -10,7 +15,7 @@ import { Filters } from '../context/state';
 export function applyFilters(businesses: BusinessProps[], filters: Filters): BusinessProps[] {
   return businesses.filter(business => {
     // Category inclusion filter
-    if (filters.categoryIds.length > 0) {
+    if (filters.categoryIds.length > 0 && !filters.categoryIds.some(id => BROAD_CATEGORY_IDS.has(id))) {
       const businessCategories = business.categories?.map(cat => cat.alias) || [];
       const hasMatchingCategory = filters.categoryIds.some(categoryId =>
         businessCategories.includes(categoryId)

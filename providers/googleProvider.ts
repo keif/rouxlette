@@ -297,7 +297,9 @@ export const googleProvider: RestaurantProvider = {
     const businesses: BusinessProps[] = [];
     for (const place of places) {
       const business = toBusiness(place, coordinates);
-      if (business && isFoodPlace(place.types, place.primaryType) && business.distance <= radius) businesses.push(business);
+      // Drop closed places here, not later: a closed-only page must come back
+      // empty so the registry falls through to Yelp/OSM.
+      if (business && !business.is_closed && isFoodPlace(place.types, place.primaryType) && business.distance <= radius) businesses.push(business);
     }
     return businesses;
   },

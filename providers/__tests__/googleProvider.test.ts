@@ -115,7 +115,7 @@ describe('googleProvider', () => {
     expect(b.hours?.[0].is_open_now).toBe(true);
   });
 
-  it('marks permanently and temporarily closed places as closed', async () => {
+  it('drops permanently and temporarily closed places', async () => {
     mockPost.mockResolvedValue({
       data: {
         places: [
@@ -126,7 +126,12 @@ describe('googleProvider', () => {
       },
     });
     const out = await search();
-    expect(out.map(b => b.is_closed)).toEqual([true, true, false]);
+    expect(out.map(b => b.id)).toEqual(['google:c']);
+  });
+
+  it('returns nothing for a closed-only page so the registry falls back', async () => {
+    mockPost.mockResolvedValue({ data: { places: [place({ id: 'a', businessStatus: 'CLOSED_PERMANENTLY' })] } });
+    expect(await search()).toEqual([]);
   });
 
   it('drops places outside the radius (locationBias is not a hard limit)', async () => {
