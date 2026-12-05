@@ -21,7 +21,7 @@ export const ProviderAttribution: React.FC<{ businesses: Attributable[] }> = ({ 
   return (
     <>
       {/* Google requires the "Google Maps" text unmodified and untranslated. */}
-      {hasGoogle && <Text style={styles.text}>Google Maps</Text>}
+      {hasGoogle && <Text style={[styles.text, styles.google]} numberOfLines={1}>Google Maps</Text>}
       {hasOsm && <Text style={styles.text}>Data © OpenStreetMap contributors</Text>}
     </>
   );
@@ -29,6 +29,9 @@ export const ProviderAttribution: React.FC<{ businesses: Attributable[] }> = ({ 
 
 const styles = StyleSheet.create({
   text: { fontSize: 11, color: supperClub.textMuted, textAlign: 'center', paddingVertical: 8 },
+  // Google text attribution: 12–16sp, weight 400, white/#1F1F1F/#5E5E5E with
+  // 4.5:1 contrast. The app background is dark, so white.
+  google: { fontSize: 12, fontWeight: '400', color: '#FFFFFF' },
 });
 
 export default ProviderAttribution;

@@ -27,6 +27,16 @@ describe('ProviderAttribution', () => {
     expect(getByText('Google Maps')).toBeTruthy();
     expect(queryByText(/OpenStreetMap/)).toBeNull();
   });
+  it('styles Google Maps text per Google policy (>=12sp, weight 400, white on dark, one line)', () => {
+    const { getByText } = render(<ProviderAttribution businesses={[{ id: 'google:abc' } as any]} />);
+    const text = getByText('Google Maps');
+    const style = Object.assign({}, ...[text.props.style].flat(Infinity));
+    expect(style.fontSize).toBeGreaterThanOrEqual(12);
+    expect(style.fontSize).toBeLessThanOrEqual(16);
+    expect(style.fontWeight).toBe('400');
+    expect(style.color).toBe('#FFFFFF');
+    expect(text.props.numberOfLines).toBe(1);
+  });
   it('shows both attributions for a mixed google + osm list', () => {
     const { getByText } = render(
       <ProviderAttribution businesses={[{ id: 'google:abc' } as any, { id: 'osm:node/1' } as any]} />

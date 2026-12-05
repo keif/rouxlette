@@ -14,7 +14,7 @@ function getMockSearchResponse() {
 const YELP_URL = `https://api.yelp.com/v3`;
 
 // Check if mock mode is enabled (only in dev)
-const useMockData = __DEV__ && DEV_USE_MOCK === 'true';
+export const useMockData = __DEV__ && DEV_USE_MOCK === 'true';
 
 if (useMockData) {
 	logSafe('YELP MOCK MODE', { enabled: true, message: 'No real API calls will be made' });
