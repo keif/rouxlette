@@ -6,12 +6,16 @@ import FavoriteCard from '../components/shared/FavoriteCard';
 import AppStyles from '../AppStyles';
 import { supperClub } from '../theme/supperClub';
 import { useFavorites } from '../hooks/useFavorites';
+import { useSavedPlaceDetails } from '../hooks/useSavedPlaceDetails';
+import { needsDetails } from '../utils/savedPlaces';
+import ProviderAttribution from '../components/shared/ProviderAttribution';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { FavoriteItem } from '../types/favorites';
 import Config from '../Config';
 
 const FavoritesScreen: React.FC = () => {
   const { favorites } = useFavorites();
+  const { failedIds, retry } = useSavedPlaceDetails(favorites.filter(f => needsDetails(f)).map(f => f.id));
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
 
@@ -30,7 +34,7 @@ const FavoritesScreen: React.FC = () => {
   }, [favorites, searchQuery]);
 
   const renderFavoriteItem = ({ item }: { item: FavoriteItem }) => (
-    <FavoriteCard favorite={item} />
+    <FavoriteCard favorite={item} loadFailed={failedIds.has(item.id)} onRetry={retry} />
   );
 
   const toggleSearch = () => {
@@ -112,6 +116,7 @@ const FavoritesScreen: React.FC = () => {
         {filteredFavorites.length > 0 ? (
           <FlatList
             data={filteredFavorites}
+            ListFooterComponent={<ProviderAttribution businesses={filteredFavorites} />}
             renderItem={renderFavoriteItem}
             keyExtractor={(item) => item.id}
             style={styles.list}

@@ -39,7 +39,7 @@ describe('Cache Corruption Detection', () => {
       rating: 4.5,
     };
 
-    mockAsyncStorage.getItem.mockResolvedValue([corruptedBusiness]);
+    mockAsyncStorage.getItem.mockResolvedValue({ cachedAt: Date.now(), businesses: [corruptedBusiness] });
 
     const { result } = renderHook(() => useResultsPersistence());
 
@@ -65,7 +65,7 @@ describe('Cache Corruption Detection', () => {
       rating: 4.5,
     };
 
-    mockAsyncStorage.getItem.mockResolvedValue([validBusiness]);
+    mockAsyncStorage.getItem.mockResolvedValue({ cachedAt: Date.now(), businesses: [validBusiness] });
 
     const { result } = renderHook(() => useResultsPersistence());
 
@@ -121,7 +121,7 @@ describe('Cache Corruption Detection', () => {
       rating: 4.5,
     };
 
-    mockAsyncStorage.getItem.mockResolvedValue([stringCoordsBusiness]);
+    mockAsyncStorage.getItem.mockResolvedValue({ cachedAt: Date.now(), businesses: [stringCoordsBusiness] });
 
     const { result } = renderHook(() => useResultsPersistence());
 
@@ -147,7 +147,7 @@ describe('Cache Corruption Detection', () => {
       rating: 4.5,
     };
 
-    mockAsyncStorage.getItem.mockResolvedValue([incompleteBusiness]);
+    mockAsyncStorage.getItem.mockResolvedValue({ cachedAt: Date.now(), businesses: [incompleteBusiness] });
 
     const { result } = renderHook(() => useResultsPersistence());
 
@@ -175,7 +175,7 @@ describe('Cache Corruption Detection', () => {
       categories: [], location: {}, rating: 4.5,
     };
 
-    mockAsyncStorage.getItem.mockResolvedValue([validBusiness, corruptedBusiness]);
+    mockAsyncStorage.getItem.mockResolvedValue({ cachedAt: Date.now(), businesses: [validBusiness, corruptedBusiness] });
 
     const { result } = renderHook(() => useResultsPersistence());
 

@@ -1,10 +1,37 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import usePersistentStorage from './usePersistentStorage';
 import { BusinessProps } from './useResults';
 import { logSafe, logArray } from '../utils/log';
 
 // Cache version to bust corrupted entries
 export const CACHE_VERSION = 'v2';
+
+// Yelp's API terms allow caching content for at most 24 hours (business IDs
+// excepted), so cached search results expire after that. Google results are
+// never cached (cachePolicy 'no-store'), and OSM results ride along harmlessly.
+export const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+// Entries are stored as { cachedAt, businesses }. Bare arrays are from before
+// timestamps existed: their age is unknown, so they count as expired.
+interface CacheEntry {
+  cachedAt: number;
+  businesses: BusinessProps[];
+}
+
+const STORAGE_PREFIX = '@roux:';
+const SEARCH_KEY_PART = ':search:';
+
+function freshBusinesses(raw: any, now = Date.now()): BusinessProps[] | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const { cachedAt, businesses } = raw as Partial<CacheEntry>;
+  if (typeof cachedAt !== 'number' || !Number.isFinite(cachedAt) || !Array.isArray(businesses)) return null;
+  const age = now - cachedAt;
+  // A future timestamp (clock change) can't be trusted either.
+  if (age < 0 || age >= CACHE_TTL_MS) return null;
+  return businesses;
+}
+
+const isExpiredEntry = (raw: any, now = Date.now()) => freshBusinesses(raw, now) === null;
 
 // Corruption detector
 const BAD = '[MAX_DEPTH_EXCEEDED]';
@@ -72,9 +99,15 @@ export default function useResultsPersistence() {
     const cacheKey = generateCacheKey(location, term, coords, radiusMeters);
     
     try {
-      const cached = await storage.getItem<BusinessProps[]>(cacheKey);
-      
-      if (cached && Array.isArray(cached)) {
+      const raw = await storage.getItem<CacheEntry>(cacheKey);
+      const cached = freshBusinesses(raw);
+      if (raw && !cached) {
+        logSafe('[useResultsPersistence] Cache expired', { cacheKey });
+        await storage.deleteItem?.(cacheKey);
+        return null;
+      }
+
+      if (cached) {
         // Validate all businesses - if any are corrupt, treat as cache miss
         if (cached.length > 0 && !cached.every(isValidBusiness)) {
           logSafe(`[useResultsPersistence] Cache corrupted for: ${cacheKey}, treating as miss`);
@@ -117,7 +150,7 @@ export default function useResultsPersistence() {
       // Only cache if we have valid results
       if (Array.isArray(results) && results.length > 0) {
         logArray(`useResultsPersistence caching results for: ${cacheKey}`, results, { limit: 3 });
-        await storage.setItem(cacheKey, results);
+        await storage.setItem(cacheKey, { cachedAt: Date.now(), businesses: results } as CacheEntry);
       }
     } catch (error: any) {
       logSafe(`[useResultsPersistence] Failed to cache results for ${cacheKey}`, { message: error?.message });
@@ -128,25 +161,41 @@ export default function useResultsPersistence() {
   }, [storage, generateCacheKey]);
 
   /**
-   * Clear old cache entries to prevent storage bloat
-   * Call this occasionally or on app startup
+   * Delete search-cache entries older than maxAgeHours (default and maximum:
+   * the 24-hour Yelp limit), plus pre-timestamp entries whose age is unknown.
+   * Runs on startup and hourly from useResults.
    */
   const clearOldCache = useCallback(async (maxAgeHours: number = 24): Promise<void> => {
     try {
-      const allItems = await storage.getAllItems();
-      const cutoffTime = Date.now() - (maxAgeHours * 60 * 60 * 1000);
-      
-      // Note: This would require storing timestamps with cached data
-      // For now, we'll implement a simple key-based cleanup
-      
-      logSafe(`[useResultsPersistence] Found ${allItems.length} cached items`);
-      
-      // TODO: Implement timestamp-based cleanup
-      // For now, just log the cache size
+      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+      const allKeys: string[] = await AsyncStorage.getAllKeys();
+      const searchKeys = allKeys.filter(k => k.startsWith(STORAGE_PREFIX) && k.includes(SEARCH_KEY_PART));
+      if (searchKeys.length === 0) return;
+
+      // Never keep longer than the TTL, even if a caller asks for more.
+      const maxAgeMs = Math.min(maxAgeHours * 60 * 60 * 1000, CACHE_TTL_MS);
+      const now = Date.now();
+      const pairs: [string, string | null][] = await AsyncStorage.multiGet(searchKeys);
+      const expired = pairs
+        .filter(([, value]) => {
+          let raw: any = null;
+          try {
+            raw = value ? JSON.parse(value) : null;
+          } catch {
+            return true; // unparseable: drop it
+          }
+          return isExpiredEntry(raw, now) || now - raw.cachedAt >= maxAgeMs;
+        })
+        .map(([key]) => key);
+
+      if (expired.length > 0) {
+        await AsyncStorage.multiRemove(expired);
+        logSafe('[useResultsPersistence] Removed expired search cache entries', { count: expired.length });
+      }
     } catch (error: any) {
       logSafe('[useResultsPersistence] Failed to clear old cache', { message: error?.message });
     }
-  }, [storage]);
+  }, []);
 
   /**
    * Clear old corrupted cache entries (one-time cleanup)
@@ -204,8 +253,14 @@ export default function useResultsPersistence() {
 
       activeCacheKeys.current.add(cacheKey);
       
-      const cached = await storage.getItem<BusinessProps[]>(cacheKey);
-      if (cached && Array.isArray(cached) && cached.length > 0) {
+      const raw = await storage.getItem<CacheEntry>(cacheKey);
+      const cached = freshBusinesses(raw);
+      if (raw && !cached) {
+        logSafe('[useResultsPersistence] Cache expired for key', { cacheKey });
+        await storage.deleteItem?.(cacheKey);
+        return null;
+      }
+      if (cached && cached.length > 0) {
         // Validate all businesses - if any are corrupt, treat as cache miss
         if (!cached.every(isValidBusiness)) {
           logSafe(`[useResultsPersistence] Cache corrupted for key: ${cacheKey}, treating as miss`);
@@ -235,7 +290,7 @@ export default function useResultsPersistence() {
     }
 
     try {
-      await storage.setItem(cacheKey, businesses);
+      await storage.setItem(cacheKey, { cachedAt: Date.now(), businesses } as CacheEntry);
       logSafe('[useResultsPersistence] Cached results by key', { 
         cacheKey, 
         count: businesses.length 
@@ -248,7 +303,9 @@ export default function useResultsPersistence() {
     }
   }, [storage]);
 
-  return {
+  // Memoized so consumers' effects (useResults' cleanup interval) don't reset
+  // on every render.
+  return useMemo(() => ({
     getCachedResults,
     cacheResults,
     getCachedResultsByKey,
@@ -257,7 +314,7 @@ export default function useResultsPersistence() {
     clearAllCache,
     clearCorruptedCache,
     generateCacheKey,
-  } as const;
+  } as const), [getCachedResults, cacheResults, getCachedResultsByKey, cacheResultsByKey, clearOldCache, clearAllCache, clearCorruptedCache, generateCacheKey]);
 }
 
 /**

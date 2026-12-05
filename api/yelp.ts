@@ -14,7 +14,7 @@ function getMockSearchResponse() {
 const YELP_URL = `https://api.yelp.com/v3`;
 
 // Check if mock mode is enabled (only in dev)
-const useMockData = __DEV__ && DEV_USE_MOCK === 'true';
+export const useMockData = __DEV__ && DEV_USE_MOCK === 'true';
 
 if (useMockData) {
 	logSafe('YELP MOCK MODE', { enabled: true, message: 'No real API calls will be made' });
@@ -120,7 +120,8 @@ function getMockDataForRequest(url: string): any {
  * @returns Promise<YelpBusiness> - Full business details
  */
 export async function getBusinessDetails(id: string) {
-  const response = await yelp.get(`/businesses/${id}`);
+  // Ids can come from device storage (saved places); encode so one can't change the path.
+  const response = await yelp.get(`/businesses/${encodeURIComponent(id)}`);
   return response.data;
 }
 

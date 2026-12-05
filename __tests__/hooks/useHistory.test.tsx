@@ -181,13 +181,36 @@ describe('useHistory', () => {
       });
       
       expect(mockStorage.setItem).toHaveBeenCalledTimes(1);
-      expect(mockStorage.setItem).toHaveBeenCalledWith('storage:history:v1', [mockHistoryItem]);
+      // Yelp/Google entries persist ID-only: the provider name is stripped.
+      expect(mockStorage.setItem).toHaveBeenCalledWith('storage:history:v1', [{ ...mockHistoryItem, name: '' }]);
+    });
+
+    it('keeps a pending write when details fill in during the debounce', async () => {
+      const wrapper = createWrapper();
+      const { rerender } = renderHook(() => useHistory(), { wrapper });
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      mockStorage.setItem.mockClear();
+
+      mockState.history = [{ ...mockHistoryItem, name: '' }];
+      rerender({});
+      // A reload fills the name before the 50 ms debounce fires; the stripped
+      // form is identical, but the first write must still happen.
+      mockState.history = [{ ...mockHistoryItem, name: 'Filled In' }];
+      rerender({});
+
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      });
+      expect(mockStorage.setItem).toHaveBeenCalledTimes(1);
+      expect(mockStorage.setItem).toHaveBeenCalledWith('storage:history:v1', [{ ...mockHistoryItem, name: '' }]);
     });
 
     it('should not persist when history has not changed', async () => {
-      // Start with history in initial state
-      mockState.history = [mockHistoryItem];
-      mockStorage.getItem.mockResolvedValue([mockHistoryItem]);
+      // Start with history in initial state (already in the stored ID-only form)
+      mockState.history = [{ ...mockHistoryItem, name: '' }];
+      mockStorage.getItem.mockResolvedValue([{ ...mockHistoryItem, name: '' }]);
       
       const wrapper = createWrapper();
       const { rerender } = renderHook(() => useHistory(), { wrapper });
@@ -302,6 +325,17 @@ describe('useHistory', () => {
       
       // Function should be stable
       expect(firstAddHistoryEntry).toBe(secondAddHistoryEntry);
+    });
+
+    it('keeps the picked place in memory so its row opens with real details', async () => {
+      const { getLoadedPlace } = require('../../hooks/useSavedPlaceDetails');
+      const wrapper = createWrapper();
+      const { result } = renderHook(() => useHistory(), { wrapper });
+      const picked = { id: 'google:picked', name: 'Pie Shop', location: { address1: '1 Real St' } } as any;
+      act(() => {
+        result.current.addHistoryEntry({ business: picked, source: 'spin' });
+      });
+      expect(getLoadedPlace('google:picked')).toBe(picked);
     });
 
     it('should add history entry correctly', async () => {

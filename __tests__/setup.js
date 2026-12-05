@@ -10,6 +10,27 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('react-native-vector-icons/MaterialIcons', () => 'MaterialIcons');
 jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 
+// Mock @expo/vector-icons. The real Icon loads its font async and calls
+// setState after the test has asserted, flooding output with act() warnings.
+// Renders the icon name with a stable testID so tests can find/press icons.
+jest.mock('@expo/vector-icons', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  const make = (set) => {
+    const Icon = ({ name, ...props }) =>
+      React.createElement(Text, { testID: `icon-${name}`, ...props }, name);
+    Icon.displayName = set;
+    return Icon;
+  };
+  return {
+    Entypo: make('Entypo'),
+    Feather: make('Feather'),
+    FontAwesome: make('FontAwesome'),
+    Ionicons: make('Ionicons'),
+    MaterialIcons: make('MaterialIcons'),
+  };
+});
+
 // Mock react-native-svg (native module — avoids the "Mixin"/TurboModule load
 // errors its real module throws in some jest suites). Renders as plain Views.
 jest.mock('react-native-svg', () => {

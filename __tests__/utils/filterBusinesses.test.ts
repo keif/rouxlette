@@ -143,6 +143,16 @@ describe('filterBusinesses', () => {
     });
 
     describe('category filtering', () => {
+      it('treats the broad Restaurants/Food options as matching any place', () => {
+        for (const broad of ['restaurants', 'food']) {
+          expect(applyFilters(mockBusinesses, { ...initialFilters, categoryIds: [broad] })).toHaveLength(5);
+          expect(applyFilters(mockBusinesses, { ...initialFilters, categoryIds: ['sushi', broad] })).toHaveLength(5);
+        }
+        // Exclusions still apply on top of a broad include.
+        const out = applyFilters(mockBusinesses, { ...initialFilters, categoryIds: ['restaurants'], excludedCategoryIds: ['pizza'] });
+        expect(out.map(b => b.id)).not.toContain('1');
+      });
+
       it('should filter by single category', () => {
         const filters: Filters = {
           ...initialFilters,

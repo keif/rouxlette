@@ -1,10 +1,10 @@
 import { BusinessProps, CoordinatesProps } from '../hooks/useResults';
 
-export type ProviderId = 'yelp' | 'osm';
+export type ProviderId = 'google' | 'yelp' | 'osm';
 
 export interface ProviderSearchParams {
   term: string;
-  coordinates: CoordinatesProps | null; // OSM requires this; Yelp prefers it
+  coordinates: CoordinatesProps | null; // Google/OSM require this; Yelp prefers it
   locationLabel?: string;                // Yelp fallback when no coords
   radiusMeters: number;
   signal?: AbortSignal;

@@ -54,11 +54,6 @@ jest.mock('../../components/filter/FiltersSheet', () => {
   const { View } = require('react-native');
   return { __esModule: true, default: ({ visible }: any) => (visible ? <View testID="filters-sheet" /> : null) };
 });
-jest.mock('@expo/vector-icons', () => {
-  const { Text } = require('react-native');
-  const Icon = ({ name }: any) => <Text testID={`icon-${name}`}>{name}</Text>;
-  return { Ionicons: Icon, MaterialIcons: Icon, FontAwesome: Icon };
-});
 // Use the REAL applyFilters so computeVisibleResults (which the Home first-spin
 // pool now routes through) actually honors category exclusions/dealbreakers.
 jest.mock('../../utils/filterBusinesses', () => {

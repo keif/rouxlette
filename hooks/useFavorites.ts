@@ -1,10 +1,11 @@
 import { useContext, useCallback, useEffect, useRef } from 'react';
 import { RootContext } from '../context/RootContext';
 import { addFavorite, removeFavorite, hydrateFavorites } from '../context/reducer';
-import { FavoriteItem, STORAGE_KEYS, DEBOUNCE_PERSISTENCE_MS } from '../types/favorites';
+import { STORAGE_KEYS, DEBOUNCE_PERSISTENCE_MS } from '../types/favorites';
 import { BusinessProps } from './useResults';
 import usePersistentStorage from './usePersistentStorage';
-import { logSafe, logNetwork } from '../utils/log';
+import { logSafe } from '../utils/log';
+import { businessToSavedItem, toStorableSavedItems } from '../utils/savedPlaces';
 
 // Track hydration globally to prevent multiple hydrations across hook instances
 let favoritesHydrated = false;
@@ -32,7 +33,9 @@ export function useFavorites() {
         const storedFavorites = await storage.getItem(STORAGE_KEYS.FAVORITES);
         if (storedFavorites && Array.isArray(storedFavorites)) {
           logSafe('[useFavorites] Hydrating favorites', { count: storedFavorites.length });
-          dispatch(hydrateFavorites(storedFavorites));
+          // Strip on load too, so entries saved before ID-only storage don't
+          // display stale provider content; the persist effect rewrites them.
+          dispatch(hydrateFavorites(toStorableSavedItems(storedFavorites)));
           lastPersistedRef.current = JSON.stringify(storedFavorites);
         }
       } catch (error) {
@@ -48,13 +51,16 @@ export function useFavorites() {
     // Don't persist until we've hydrated
     if (!favoritesHydrated) return;
 
-    const currentJson = JSON.stringify(state.favorites);
+    // Persist ID-only stubs for Google/Yelp; comparing the stripped form means
+    // reloading details into memory never triggers a write.
+    const storable = toStorableSavedItems(state.favorites);
+    const currentJson = JSON.stringify(storable);
     // Skip if nothing changed
     if (currentJson === lastPersistedRef.current) return;
 
     const persistFavorites = async () => {
       try {
-        await storage.setItem(STORAGE_KEYS.FAVORITES, state.favorites);
+        await storage.setItem(STORAGE_KEYS.FAVORITES, storable);
         lastPersistedRef.current = currentJson;
         logSafe('[useFavorites] Persisted favorites', { count: state.favorites.length });
       } catch (error) {
@@ -65,26 +71,6 @@ export function useFavorites() {
     persistFavorites();
   }, [state.favorites, storage]);
 
-  // Helper to convert BusinessProps to FavoriteItem
-  const businessToFavorite = useCallback((business: BusinessProps): FavoriteItem => {
-    return {
-      id: business.id,
-      name: business.name,
-      categories: business.categories?.map(c => c.title?.toLowerCase() || c.alias?.toLowerCase()).filter(Boolean) || [],
-      imageUrl: business.image_url,
-      rating: business.rating,
-      price: business.price,
-      isClosed: business.is_closed,
-      location: {
-        city: business.location?.city,
-        address1: business.location?.address1,
-        latitude: business.coordinates?.latitude,
-        longitude: business.coordinates?.longitude,
-      },
-      addedAt: Date.now(),
-    };
-  }, []);
-
   // Check if a business is favorited
   const isFavorite = useCallback((businessId: string): boolean => {
     return state.favorites.some(fav => fav.id === businessId);
@@ -92,10 +78,10 @@ export function useFavorites() {
 
   // Add a favorite
   const addFavoriteItem = useCallback((business: BusinessProps) => {
-    const favoriteItem = businessToFavorite(business);
+    const favoriteItem = businessToSavedItem(business);
     logSafe('[useFavorites] Adding favorite', { businessId: business.id, name: business.name });
     dispatch(addFavorite(favoriteItem));
-  }, [dispatch, businessToFavorite]);
+  }, [dispatch]);
 
   // Remove a favorite
   const removeFavoriteItem = useCallback((businessId: string) => {

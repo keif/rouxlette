@@ -16,6 +16,14 @@ jest.mock('../../api/yelp', () => ({
   default: { get: jest.fn() },
 }));
 
+// Google Places is the primary provider. Return no places so the registry falls
+// through to Yelp (whose params this suite asserts) without touching the network.
+jest.mock('../../api/googlePlaces', () => ({
+  __esModule: true,
+  default: { post: jest.fn(async () => ({ data: { places: [] } })) },
+  hasGooglePlacesKey: () => true,
+}));
+
 // Mock the Overpass client so the OSM fallback never touches the network. When
 // Yelp returns an empty list the registry falls through to OSM; without this the
 // suite would make a real Overpass request and hang.

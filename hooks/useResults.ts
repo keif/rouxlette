@@ -144,9 +144,9 @@ export default function useResults() {
 				return;
 			}
 
-			// Try Yelp, then fall back to OpenStreetMap. clampRadius stays in the
-			// hook: the Yelp adapter forwards radius raw, so we pass the already
-			// clamped value to preserve the Yelp 40km max guard (#55).
+			// Try each provider in DEFAULT_PROVIDERS order (Google, Yelp, OSM).
+			// clampRadius stays in the hook: the Yelp adapter forwards radius raw,
+			// so we pass the already clamped value to preserve the Yelp 40km max guard (#55).
 			const outcome = await searchRestaurants(DEFAULT_PROVIDERS, {
 				term: searchTerm,
 				coordinates: hasCoords ? coords : null,
@@ -173,7 +173,7 @@ export default function useResults() {
 				businesses: filteredBusinesses,
 			};
 
-			// Cache only PRIMARY-provider (Yelp) results, and only when its policy
+			// Cache only PRIMARY-provider results, and only when its policy
 			// allows it. Caching a fallback (e.g. OSM) under the plain search key
 			// would short-circuit the registry on the next identical search and
 			// prevent the primary from being retried after it recovers.
@@ -300,7 +300,7 @@ export default function useResults() {
 				businesses: filteredBusinesses,
 			};
 
-			// Cache (by the versioned key) only PRIMARY-provider (Yelp) results, and
+			// Cache (by the versioned key) only PRIMARY-provider results, and
 			// only when its policy allows it. Caching a fallback (e.g. OSM) here
 			// would short-circuit the registry on the next identical search and
 			// prevent the primary from being retried after it recovers.
@@ -342,8 +342,10 @@ export default function useResults() {
 		}
 	}, [resultsPersistence]);
 
-	// Clean up old cache entries periodically (optional)
+	// Expire cached search results: once at startup, then hourly. Yelp content
+	// may be cached for at most 24 hours.
 	useEffect(() => {
+		resultsPersistence.clearOldCache(24);
 		const cleanupInterval = setInterval(() => {
 			resultsPersistence.clearOldCache(24); // Clear entries older than 24 hours
 		}, 60 * 60 * 1000); // Run every hour
