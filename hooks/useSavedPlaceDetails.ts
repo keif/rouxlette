@@ -92,7 +92,8 @@ export function useSavedPlaceDetails(ids: string[]) {
     // consumer re-hydrates from storage). Refill those from memory, no request.
     const cached = unique.map(id => loadedThisSession.get(id)).filter((b): b is BusinessProps => !!b);
     if (cached.length) dispatch(fillSavedPlaces(cached));
-    const pending = unique.filter(id => !attempted.has(id));
+    // rememberPlace() fills loadedThisSession without marking attempted; those need no request.
+    const pending = unique.filter(id => !attempted.has(id) && !loadedThisSession.has(id));
     if (pending.length) load(pending);
     // `key` captures the id list; `ids` itself is a fresh array every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -186,4 +186,12 @@ describe('useSavedPlaceDetails', () => {
     expect(getLoadedPlace('google:new')?.location.address1).toBe('9 Real Rd');
     expect(mockGoogleDetails).not.toHaveBeenCalled();
   });
+
+  it('fills a remembered place from memory when its stub shows up, without a request', async () => {
+    rememberPlace({ id: 'google:new', name: 'Just Picked' } as any);
+    renderHook(() => useSavedPlaceDetails(['google:new']), { wrapper });
+    await waitFor(() => expect(filledIds()).toEqual(['google:new']));
+    await act(async () => {});
+    expect(mockGoogleDetails).not.toHaveBeenCalled();
+  });
 });
